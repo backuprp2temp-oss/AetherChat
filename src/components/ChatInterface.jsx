@@ -1,5 +1,5 @@
 import React, { useRef, useEffect, useState } from 'react';
-import { Send, Bot, User, Loader2, Copy, Check, RotateCw, Sparkles, Terminal, Mail, Code, Download, Pencil, X } from 'lucide-react';
+import { ArrowUp, Loader2, Copy, Check, RotateCw, Mail, Code, Lightbulb, PenLine, Download, Pencil, X } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { cn } from '../lib/utils';
 import ReactMarkdown from 'react-markdown';
@@ -11,8 +11,8 @@ import { toast } from 'sonner';
 const STARTER_CARDS = [
     { icon: Mail, label: "Draft an email", prompt: "Draft a professional email to a client about a project delay." },
     { icon: Code, label: "Debug code", prompt: "Help me debug a React component that isn't re-rendering." },
-    { icon: Terminal, label: "Explain a concept", prompt: "Explain quantum computing in simple terms." },
-    { icon: Sparkles, label: "Creative writing", prompt: "Write a short sci-fi story about a robot who loves gardening." },
+    { icon: Lightbulb, label: "Explain a concept", prompt: "Explain quantum computing in simple terms." },
+    { icon: PenLine, label: "Creative writing", prompt: "Write a short sci-fi story about a robot who loves gardening." },
 ];
 
 export function ChatInterface({ messages, isLoading, input, setInput, onSend, onRegenerate, onEdit, apiKey }) {
@@ -23,6 +23,7 @@ export function ChatInterface({ messages, isLoading, input, setInput, onSend, on
     const [isUserScrolledUp, setIsUserScrolledUp] = useState(false);
     const [editingMessageIndex, setEditingMessageIndex] = useState(null);
     const [editContent, setEditContent] = useState('');
+    const [isComposerFocused, setIsComposerFocused] = useState(false);
 
     const scrollToBottom = () => {
         if (!isUserScrolledUp) {
@@ -84,6 +85,7 @@ export function ChatInterface({ messages, isLoading, input, setInput, onSend, on
 
     const handleCardClick = (prompt) => {
         setInput(prompt);
+        textareaRef.current?.focus();
     };
 
     const startEditing = (index, content) => {
@@ -106,35 +108,27 @@ export function ChatInterface({ messages, isLoading, input, setInput, onSend, on
         setEditContent('');
     };
 
-    const CodeBlock = ({ node, inline, className, children, ...props }) => {
+    const CodeBlock = ({ node: _node, inline, className, children, ...props }) => {
         const match = /language-(\w+)/.exec(className || '');
         const codeString = String(children).replace(/\n$/, '');
 
         if (!inline && match) {
             return (
-                <div className="relative group/code my-6 rounded-xl overflow-hidden border border-white/10 shadow-2xl bg-[#1e1e1e]">
-                    {/* Mac-style Terminal Header */}
-                    <div className="flex items-center justify-between px-4 py-3 bg-[#2d2d2d] border-b border-black/50">
-                        <div className="flex items-center gap-2">
-                            <div className="w-3 h-3 rounded-full bg-[#ff5f56] border border-[#e0443e]"></div>
-                            <div className="w-3 h-3 rounded-full bg-[#ffbd2e] border border-[#dea123]"></div>
-                            <div className="w-3 h-3 rounded-full bg-[#27c93f] border border-[#1aab29]"></div>
-                        </div>
-                        <div className="flex items-center gap-3">
-                            <span className="text-xs text-muted-foreground font-mono font-medium">{match[1]}</span>
-                            <button
-                                onClick={() => {
-                                    navigator.clipboard.writeText(codeString);
-                                    toast.success('Code copied');
-                                }}
-                                className="text-xs text-muted-foreground hover:text-white transition-colors flex items-center gap-1.5 bg-white/5 hover:bg-white/10 px-2 py-1 rounded-md"
-                            >
-                                <Copy className="w-3.5 h-3.5" />
-                                Copy
-                            </button>
-                        </div>
+                <div className="my-5 overflow-hidden rounded-xl bg-code shadow-soft">
+                    <div className="flex items-center justify-between border-b border-white/10 px-4 py-2">
+                        <span className="font-mono text-xs text-white/50">{match[1]}</span>
+                        <button
+                            onClick={() => {
+                                navigator.clipboard.writeText(codeString);
+                                toast.success('Code copied');
+                            }}
+                            className="flex items-center gap-1.5 rounded-md bg-white/5 px-2 py-1 text-xs text-white/60 transition-colors hover:bg-white/10 hover:text-white"
+                        >
+                            <Copy className="h-3 w-3" />
+                            Copy
+                        </button>
                     </div>
-                    <div className="overflow-x-auto custom-scrollbar">
+                    <div className="overflow-x-auto">
                         <SyntaxHighlighter
                             style={vscDarkPlus}
                             language={match[1]}
@@ -142,10 +136,10 @@ export function ChatInterface({ messages, isLoading, input, setInput, onSend, on
                             customStyle={{
                                 margin: 0,
                                 borderRadius: 0,
-                                background: '#1e1e1e',
-                                padding: '1.5rem',
-                                fontSize: '0.9rem',
-                                lineHeight: '1.5',
+                                background: 'transparent',
+                                padding: '1rem 1.25rem',
+                                fontSize: '0.84rem',
+                                lineHeight: '1.6',
                                 fontFamily: '"JetBrains Mono", monospace'
                             }}
                             {...props}
@@ -157,188 +151,195 @@ export function ChatInterface({ messages, isLoading, input, setInput, onSend, on
             );
         }
         return (
-            <code className={cn("bg-white/10 rounded px-1.5 py-0.5 text-sm font-mono text-primary/90", className)} {...props}>
+            <code
+                className={cn(
+                    "rounded-md border border-border bg-surface2 px-1.5 py-0.5 font-mono text-[0.85em] text-ink",
+                    className
+                )}
+                {...props}
+            >
                 {children}
             </code>
         );
     };
 
+    const composerBody = (
+        <div className="mx-auto w-full max-w-[46rem]">
+            <div
+                className={cn(
+                    'flex items-end gap-1 rounded-2xl border bg-surface p-2 pl-2.5 transition-all duration-200',
+                    isComposerFocused
+                        ? 'border-teal shadow-lift ring-2 ring-teal/25'
+                        : 'border-border shadow-soft hover:border-borderstrong'
+                )}
+            >
+                <VoiceInput
+                    apiKey={apiKey}
+                    onTranscribe={(text) => setInput(prev => prev + (prev ? ' ' : '') + text)}
+                />
+                <textarea
+                    ref={textareaRef}
+                    value={input}
+                    onChange={(e) => setInput(e.target.value)}
+                    onKeyDown={handleKeyDown}
+                    onFocus={() => setIsComposerFocused(true)}
+                    onBlur={() => setIsComposerFocused(false)}
+                    placeholder="Message AetherChat…"
+                    className="max-h-[200px] min-h-[44px] w-full flex-1 resize-none self-center bg-transparent px-1.5 py-2.5 text-[15px] leading-relaxed text-ink placeholder:text-faint focus:outline-none"
+                    rows={1}
+                    aria-label="Message"
+                />
+                <button
+                    onClick={onSend}
+                    disabled={!input.trim() || isLoading}
+                    className="mb-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-teal text-teal-contrast transition-colors duration-150 hover:bg-teal-dim disabled:bg-surface2 disabled:text-faint"
+                    aria-label="Send message"
+                >
+                    {isLoading ? <Loader2 className="h-[18px] w-[18px] animate-spin" /> : <ArrowUp className="h-[18px] w-[18px]" strokeWidth={2.4} />}
+                </button>
+            </div>
+            <p className="mt-2 text-center text-[11px] text-faint">
+                AetherChat runs entirely in your browser — your key and chats never leave this device. AI can make mistakes.
+            </p>
+        </div>
+    );
+
     return (
-        <div className="flex flex-col h-full relative">
-            {/* Header / Toolbar */}
-            <div className="absolute top-4 right-4 z-10">
-                {messages.length > 0 && (
+        <div className="flex h-full flex-col">
+            {/* Export */}
+            {messages.length > 0 && (
+                <div className="absolute right-4 top-4 z-10">
                     <button
                         onClick={handleDownloadChat}
-                        className="p-2 bg-black/50 backdrop-blur-md border border-white/10 rounded-lg hover:bg-white/10 transition-colors text-muted-foreground hover:text-foreground"
-                        title="Download Chat"
+                        className="rounded-lg border border-border bg-surface p-2 text-muted shadow-soft transition-colors hover:bg-surface2 hover:text-ink"
+                        title="Download chat as text"
+                        aria-label="Download chat as text"
                     >
-                        <Download className="w-4 h-4" />
+                        <Download className="h-4 w-4" />
                     </button>
-                )}
-            </div>
+                </div>
+            )}
 
-            {/* Messages Area */}
+            {/* Messages */}
             <div
                 ref={scrollContainerRef}
                 onScroll={handleScroll}
-                className="flex-1 overflow-y-auto p-4 space-y-8 custom-scrollbar scroll-smooth"
+                className="min-h-0 flex-1 overflow-y-auto"
             >
                 {messages.length === 0 ? (
-                    <div className="flex flex-col items-center justify-center h-full text-muted-foreground max-w-2xl mx-auto">
-                        <motion.div
-                            initial={{ scale: 0.8, opacity: 0 }}
-                            animate={{ scale: 1, opacity: 1 }}
-                            transition={{ duration: 0.5 }}
-                            className="relative mb-8"
-                        >
-                            <div className="absolute inset-0 bg-primary/20 blur-3xl rounded-full animate-pulse-slow"></div>
-                            <div className="relative bg-gradient-to-br from-gray-900 to-black p-6 rounded-3xl border border-white/10 shadow-2xl">
-                                <Bot className="w-16 h-16 text-primary" />
-                            </div>
-                        </motion.div>
-                        <motion.h3
-                            initial={{ y: 20, opacity: 0 }}
-                            animate={{ y: 0, opacity: 1 }}
-                            transition={{ delay: 0.2 }}
-                            className="text-4xl font-bold bg-gradient-to-r from-white to-white/60 bg-clip-text text-transparent mb-8 text-center"
-                        >
-                            How can I help?
-                        </motion.h3>
-
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 w-full px-4">
-                            {STARTER_CARDS.map((card, idx) => (
-                                <motion.button
-                                    key={idx}
-                                    initial={{ y: 20, opacity: 0 }}
-                                    animate={{ y: 0, opacity: 1 }}
-                                    transition={{ delay: 0.3 + idx * 0.1 }}
+                    <div className="flex min-h-full flex-col items-center justify-center px-4 py-8">
+                        <h1 className="mb-7 text-center font-serif text-[32px] font-medium leading-tight text-ink">
+                            Where should we begin?
+                        </h1>
+                        <div className="flex max-w-2xl flex-wrap justify-center gap-2">
+                            {STARTER_CARDS.map((card) => (
+                                <button
+                                    key={card.label}
                                     onClick={() => handleCardClick(card.prompt)}
-                                    className="flex items-center gap-4 p-4 rounded-xl bg-white/5 hover:bg-white/10 border border-white/5 hover:border-primary/20 transition-all duration-300 text-left group"
+                                    className="flex items-center gap-2 rounded-full border border-border bg-surface px-4 py-2 text-sm text-muted shadow-soft transition-all duration-150 hover:border-teal hover:text-teal"
                                 >
-                                    <div className="p-2 rounded-lg bg-white/5 group-hover:bg-primary/20 transition-colors">
-                                        <card.icon className="w-5 h-5 text-muted-foreground group-hover:text-primary" />
-                                    </div>
-                                    <span className="text-sm font-medium text-foreground/80 group-hover:text-foreground">{card.label}</span>
-                                </motion.button>
+                                    <card.icon className="h-4 w-4" />
+                                    {card.label}
+                                </button>
                             ))}
+                        </div>
+                        <div className="mt-9 w-full max-w-[46rem]">
+                            {composerBody}
                         </div>
                     </div>
                 ) : (
-                    <div className="max-w-5xl mx-auto space-y-8 pt-8 px-4">
+                    <div className="mx-auto max-w-[46rem] space-y-6 px-4 pb-6 pt-8">
                         {messages.map((msg, idx) => (
                             <motion.div
                                 key={idx}
-                                initial={{ opacity: 0, y: 10 }}
+                                initial={{ opacity: 0, y: 8 }}
                                 animate={{ opacity: 1, y: 0 }}
+                                transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
                                 className={cn(
-                                    "flex gap-4 w-full group relative",
-                                    msg.role === 'user' ? "justify-end" : "justify-start"
+                                    'group relative w-full',
+                                    msg.role === 'user' ? 'flex justify-end' : ''
                                 )}
                             >
-                                {msg.role === 'assistant' && (
-                                    <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-primary to-purple-600 flex items-center justify-center shrink-0 mt-1 shadow-lg">
-                                        <Bot className="w-5 h-5 text-white" />
-                                    </div>
-                                )}
-
-                                <div className={cn(
-                                    "rounded-2xl px-6 py-4 text-base leading-relaxed shadow-sm relative group/msg transition-all duration-200",
-                                    msg.role === 'user'
-                                        ? "bg-white/10 text-foreground rounded-tr-sm max-w-[85%] md:max-w-[70%]"
-                                        : "bg-transparent text-gray-100 rounded-tl-sm w-full max-w-[95%]",
-                                    editingMessageIndex === idx ? "w-full max-w-full bg-white/5 border border-primary/20" : ""
-                                )}>
-                                    {editingMessageIndex === idx ? (
-                                        <div className="flex flex-col gap-3">
-                                            <textarea
-                                                value={editContent}
-                                                onChange={(e) => setEditContent(e.target.value)}
-                                                className="w-full bg-transparent border-none focus:ring-0 resize-none text-base leading-relaxed p-0 min-h-[60px]"
-                                                autoFocus
-                                            />
-                                            <div className="flex justify-end gap-2">
-                                                <button
-                                                    onClick={() => saveEdit(idx)}
-                                                    className="flex items-center gap-1.5 px-3 py-1.5 bg-primary text-primary-foreground rounded-md text-sm hover:bg-primary/90 transition-colors"
-                                                >
-                                                    <Check className="w-3.5 h-3.5" /> Save & Submit
-                                                </button>
-                                                <button
-                                                    onClick={cancelEditing}
-                                                    className="flex items-center gap-1.5 px-3 py-1.5 bg-white/10 text-foreground rounded-md text-sm hover:bg-white/20 transition-colors"
-                                                >
-                                                    <X className="w-3.5 h-3.5" /> Cancel
-                                                </button>
-                                            </div>
-                                        </div>
-                                    ) : (
-                                        <>
-                                            <div className={cn(
-                                                "prose prose-invert prose-base max-w-none prose-p:leading-relaxed prose-pre:p-0 prose-pre:bg-transparent prose-pre:border-none prose-headings:text-foreground/90 prose-strong:text-foreground",
-                                                msg.role === 'assistant' ? "" : "whitespace-pre-wrap"
-                                            )}>
-                                                {msg.role === 'assistant' ? (
-                                                    <ReactMarkdown
-                                                        components={{
-                                                            code: CodeBlock
-                                                        }}
+                                {msg.role === 'user' ? (
+                                    <div className="flex max-w-[85%] flex-col items-end">
+                                        {editingMessageIndex === idx ? (
+                                            <div className="w-full rounded-2xl border border-teal bg-surface p-3 shadow-lift">
+                                                <textarea
+                                                    value={editContent}
+                                                    onChange={(e) => setEditContent(e.target.value)}
+                                                    className="w-full resize-none bg-transparent p-1 text-[15px] leading-relaxed text-ink focus:outline-none"
+                                                    rows={Math.min(6, Math.ceil(editContent.length / 60) + 1)}
+                                                    autoFocus
+                                                />
+                                                <div className="mt-2 flex justify-end gap-2">
+                                                    <button
+                                                        onClick={() => saveEdit(idx)}
+                                                        className="flex items-center gap-1.5 rounded-lg bg-teal px-3 py-1.5 text-xs font-semibold text-teal-contrast transition-colors hover:bg-teal-dim"
                                                     >
-                                                        {msg.content}
-                                                    </ReactMarkdown>
-                                                ) : (
-                                                    msg.content
-                                                )}
+                                                        <Check className="h-3.5 w-3.5" /> Save & submit
+                                                    </button>
+                                                    <button
+                                                        onClick={cancelEditing}
+                                                        className="flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold text-muted transition-colors hover:bg-surface2 hover:text-ink"
+                                                    >
+                                                        <X className="h-3.5 w-3.5" /> Cancel
+                                                    </button>
+                                                </div>
                                             </div>
-
-                                            {/* Copy/Regen buttons for Assistant */}
-                                            {msg.role === 'assistant' && (
-                                                <div className="flex gap-3 mt-4 pt-3 border-t border-white/5 opacity-0 group-hover/msg:opacity-100 transition-opacity">
+                                        ) : (
+                                            <>
+                                                <div className="whitespace-pre-wrap rounded-2xl bg-surface2 px-4 py-2.5 text-[15px] leading-relaxed text-ink">
+                                                    {msg.content}
+                                                </div>
+                                                {msg.edited && (
+                                                    <span className="mt-1 pr-1 text-[11px] text-faint">Edited</span>
+                                                )}
+                                                <div className="mt-1 flex gap-0.5 opacity-0 transition-opacity duration-150 focus-within:opacity-100 group-hover:opacity-100">
+                                                    <button
+                                                        onClick={() => startEditing(idx, msg.content)}
+                                                        className="rounded-md p-1.5 text-faint transition-colors hover:bg-surface2 hover:text-ink"
+                                                        title="Edit message"
+                                                        aria-label="Edit message"
+                                                    >
+                                                        <Pencil className="h-3.5 w-3.5" />
+                                                    </button>
                                                     <button
                                                         onClick={() => handleCopy(msg.content, idx)}
-                                                        className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground hover:text-foreground transition-colors bg-white/5 hover:bg-white/10 px-2 py-1 rounded-md"
+                                                        className="rounded-md p-1.5 text-faint transition-colors hover:bg-surface2 hover:text-ink"
+                                                        title="Copy"
+                                                        aria-label="Copy"
                                                     >
-                                                        {copiedIndex === idx ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
-                                                        {copiedIndex === idx ? 'Copied' : 'Copy'}
+                                                        {copiedIndex === idx ? <Check className="h-3.5 w-3.5 text-teal" /> : <Copy className="h-3.5 w-3.5" />}
                                                     </button>
-                                                    {idx === messages.length - 1 && !isLoading && (
-                                                        <button
-                                                            onClick={onRegenerate}
-                                                            className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground hover:text-foreground transition-colors bg-white/5 hover:bg-white/10 px-2 py-1 rounded-md"
-                                                        >
-                                                            <RotateCw className="w-3.5 h-3.5" />
-                                                            Regenerate
-                                                        </button>
-                                                    )}
                                                 </div>
-                                            )}
-                                        </>
-                                    )}
-                                </div>
-
-                                {/* Tools for User (Outside bubble) */}
-                                {msg.role === 'user' && !editingMessageIndex && (
-                                    <div className="flex flex-col gap-1 justify-end opacity-0 group-hover:opacity-100 transition-opacity duration-200 absolute -left-10 top-2">
-                                        <button
-                                            onClick={() => startEditing(idx, msg.content)}
-                                            className="p-1.5 text-muted-foreground hover:text-primary transition-colors bg-white/5 hover:bg-white/10 rounded-lg"
-                                            title="Edit Message"
-                                        >
-                                            <Pencil className="w-3.5 h-3.5" />
-                                        </button>
-                                        <button
-                                            onClick={() => handleCopy(msg.content, idx)}
-                                            className="p-1.5 text-muted-foreground hover:text-foreground transition-colors bg-white/5 hover:bg-white/10 rounded-lg"
-                                            title="Copy"
-                                        >
-                                            {copiedIndex === idx ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
-                                        </button>
+                                            </>
+                                        )}
                                     </div>
-                                )}
-
-                                {msg.role === 'user' && (
-                                    <div className="w-8 h-8 rounded-lg bg-white/10 flex items-center justify-center shrink-0 mt-1">
-                                        <User className="w-5 h-5 text-muted-foreground" />
+                                ) : (
+                                    <div className="w-full">
+                                        <div className="md">
+                                            <ReactMarkdown components={{ code: CodeBlock }}>
+                                                {msg.content}
+                                            </ReactMarkdown>
+                                        </div>
+                                        <div className="mt-2 flex gap-1 text-faint opacity-70 transition-opacity duration-150 hover:opacity-100">
+                                            <button
+                                                onClick={() => handleCopy(msg.content, idx)}
+                                                className="flex items-center gap-1.5 rounded-md px-2 py-1 text-xs font-medium transition-colors hover:bg-surface2 hover:text-ink"
+                                            >
+                                                {copiedIndex === idx ? <Check className="h-3.5 w-3.5 text-teal" /> : <Copy className="h-3.5 w-3.5" />}
+                                                {copiedIndex === idx ? 'Copied' : 'Copy'}
+                                            </button>
+                                            {idx === messages.length - 1 && !isLoading && (
+                                                <button
+                                                    onClick={onRegenerate}
+                                                    className="flex items-center gap-1.5 rounded-md px-2 py-1 text-xs font-medium transition-colors hover:bg-surface2 hover:text-ink"
+                                                >
+                                                    <RotateCw className="h-3.5 w-3.5" />
+                                                    Regenerate
+                                                </button>
+                                            )}
+                                        </div>
                                     </div>
                                 )}
                             </motion.div>
@@ -346,60 +347,27 @@ export function ChatInterface({ messages, isLoading, input, setInput, onSend, on
 
                         {isLoading && (
                             <motion.div
-                                initial={{ opacity: 0, y: 10 }}
-                                animate={{ opacity: 1, y: 0 }}
-                                className="flex gap-4 justify-start w-full max-w-5xl mx-auto px-4"
+                                initial={{ opacity: 0 }}
+                                animate={{ opacity: 1 }}
+                                className="flex items-center gap-1.5 py-2"
+                                aria-label="Assistant is thinking"
                             >
-                                <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-primary to-purple-600 flex items-center justify-center shrink-0 mt-1 shadow-lg">
-                                    <Bot className="w-5 h-5 text-white" />
-                                </div>
-                                <div className="bg-slate-900/50 border border-white/5 px-6 py-5 rounded-2xl rounded-tl-sm flex items-center gap-4 shadow-lg">
-                                    <div className="flex gap-1">
-                                        <div className="w-2 h-2 bg-primary rounded-full animate-bounce [animation-delay:-0.3s]"></div>
-                                        <div className="w-2 h-2 bg-primary rounded-full animate-bounce [animation-delay:-0.15s]"></div>
-                                        <div className="w-2 h-2 bg-primary rounded-full animate-bounce"></div>
-                                    </div>
-                                    <span className="text-sm font-medium text-muted-foreground animate-pulse">Thinking...</span>
-                                </div>
+                                <span className="dot-wave h-2 w-2 rounded-full bg-teal [animation-delay:-0.3s]" />
+                                <span className="dot-wave h-2 w-2 rounded-full bg-teal [animation-delay:-0.15s]" />
+                                <span className="dot-wave h-2 w-2 rounded-full bg-teal" />
                             </motion.div>
                         )}
-                        <div ref={messagesEndRef} className="h-4" />
+                        <div ref={messagesEndRef} className="h-2" />
                     </div>
                 )}
             </div>
 
-            {/* Input Area */}
-            <div className="p-4 lg:p-6 pt-2 bg-gradient-to-t from-background via-background to-transparent z-20">
-                <div className="max-w-4xl mx-auto relative group">
-                    <div className="absolute -inset-0.5 bg-gradient-to-r from-primary/50 to-purple-600/50 rounded-2xl opacity-20 group-hover:opacity-40 transition duration-500 blur"></div>
-                    <div className="relative flex items-end gap-2 bg-[#0a0a0a] rounded-2xl p-2 border border-white/10 shadow-2xl">
-
-                        <VoiceInput apiKey={apiKey} onTranscribe={(text) => setInput(prev => prev + (prev ? ' ' : '') + text)} />
-
-                        <textarea
-                            ref={textareaRef}
-                            value={input}
-                            onChange={(e) => setInput(e.target.value)}
-                            onKeyDown={handleKeyDown}
-                            placeholder="Message Groq AI..."
-                            className="w-full py-3 bg-transparent border-none text-foreground placeholder:text-muted-foreground/50 resize-none focus:outline-none min-h-[48px] max-h-[200px] custom-scrollbar text-base leading-relaxed"
-                            rows={1}
-                        />
-                        <button
-                            onClick={onSend}
-                            disabled={!input.trim() || isLoading}
-                            className="mb-1 p-2 bg-primary text-primary-foreground rounded-xl hover:bg-primary/90 disabled:opacity-50 disabled:cursor-not-allowed transition-all duration-300 hover:scale-105 hover:shadow-lg hover:shadow-primary/25"
-                        >
-                            {isLoading ? <Loader2 className="w-5 h-5 animate-spin" /> : <Send className="w-5 h-5" />}
-                        </button>
-                    </div>
-                    <div className="text-center mt-2">
-                        <p className="text-[10px] text-muted-foreground/40">
-                            AI can make mistakes. Check important info.
-                        </p>
-                    </div>
+            {/* Composer */}
+            {messages.length > 0 && (
+                <div className="bg-gradient-to-t from-bg via-bg to-transparent px-4 pb-3 pt-2">
+                    {composerBody}
                 </div>
-            </div>
+            )}
         </div>
     );
 }

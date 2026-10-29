@@ -45,10 +45,9 @@ export function AudioVisualizer({ stream }) {
             for (let i = 0; i < bufferLength; i++) {
                 barHeight = dataArray[i] / 2;
 
-                // Gradient color based on height
                 const gradient = ctx.createLinearGradient(0, canvas.height, 0, 0);
-                gradient.addColorStop(0, '#f97316'); // Orange-500
-                gradient.addColorStop(1, '#a855f7'); // Purple-500
+                gradient.addColorStop(0, 'rgb(27 117 128 / 0.55)');
+                gradient.addColorStop(1, 'rgb(27 117 128)');
 
                 ctx.fillStyle = gradient;
                 ctx.fillRect(x, canvas.height - barHeight, barWidth, barHeight);

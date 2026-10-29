@@ -4,102 +4,213 @@
 
 @layer base {
   :root {
-    --background: 222 47% 11%;
-    /* Slate 950 */
-    --foreground: 210 40% 98%;
-
-    --primary: 239 84% 67%;
-    /* Indigo 500 */
-    --primary-foreground: 210 40% 98%;
-
-    --secondary: 217 33% 17%;
-    /* Slate 900 */
-    --secondary-foreground: 210 40% 98%;
-
-    --muted: 217 33% 17%;
-    --muted-foreground: 215 20% 65%;
-
-    --accent: 239 84% 67%;
-    --accent-foreground: 210 40% 98%;
-
-    --destructive: 0 62.8% 30.6%;
-    --destructive-foreground: 210 40% 98%;
-
-    --border: 217 33% 17%;
-    --input: 217 33% 17%;
-    --ring: 239 84% 67%;
+    /* Warm-neutral paper */
+    --bg: 246 247 244;
+    --surface: 255 255 255;
+    --surface2: 239 241 236;
+    /* Teal-slate ink */
+    --ink: 19 52 60;
+    --muted: 91 109 114;
+    --faint: 95 113 119;
+    /* True turquoise accent */
+    --teal: 26 111 122;
+    --tealdim: 18 89 98;
+    --tealcontrast: 255 255 255;
+    --tealsoft: 226 238 237;
+    --border: 227 229 224;
+    --borderstrong: 204 208 202;
+    --danger: 169 58 50;
+    --dangersoft: 246 233 231;
+    --code: 15 32 38;
+    --shadow-ink: 16 40 46;
 
     --radius: 0.75rem;
   }
 
   .dark {
-    --background: 222 47% 11%;
-    --foreground: 210 40% 98%;
-
-    --primary: 239 84% 67%;
-    --primary-foreground: 210 40% 98%;
-
-    --secondary: 217 33% 17%;
-    --secondary-foreground: 210 40% 98%;
-
-    --muted: 217 33% 17%;
-    --muted-foreground: 215 20% 65%;
-
-    --accent: 239 84% 67%;
-    --accent-foreground: 210 40% 98%;
-
-    --destructive: 0 62.8% 30.6%;
-    --destructive-foreground: 210 40% 98%;
-
-    --border: 217 33% 17%;
-    --input: 217 33% 17%;
-    --ring: 239 84% 67%;
+    --bg: 22 25 25;
+    --surface: 30 34 34;
+    --surface2: 38 43 43;
+    --ink: 231 236 236;
+    --muted: 155 167 166;
+    --faint: 126 138 137;
+    --teal: 79 191 195;
+    --tealdim: 96 205 209;
+    --tealcontrast: 12 30 32;
+    --tealsoft: 27 51 53;
+    --border: 44 50 50;
+    --borderstrong: 58 65 65;
+    --danger: 231 124 114;
+    --dangersoft: 56 36 34;
+    --code: 12 20 23;
+    --shadow-ink: 0 0 0;
   }
-}
 
-@layer base {
   * {
     @apply border-border;
   }
 
+  html {
+    color-scheme: light;
+  }
+
+  html.dark {
+    color-scheme: dark;
+  }
+
   body {
-    @apply bg-background text-foreground antialiased selection:bg-primary/30 selection:text-primary-foreground;
-    /* Subtle gradient background */
-    background-image:
-      radial-gradient(circle at 50% 0%, hsl(var(--primary) / 0.1), transparent 50%),
-      radial-gradient(circle at 0% 100%, hsl(var(--primary) / 0.05), transparent 50%);
-    background-attachment: fixed;
+    @apply bg-bg text-ink font-sans antialiased;
+    font-feature-settings: "ss01" on;
+  }
+
+  ::selection {
+    background: rgb(var(--teal) / 0.25);
+  }
+
+  :focus-visible {
+    outline: 2px solid rgb(var(--teal) / 0.75);
+    outline-offset: 2px;
+  }
+
+  textarea,
+  input {
+    caret-color: rgb(var(--teal));
+  }
+
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: rgb(var(--borderstrong)) transparent;
+  }
+
+  ::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    border-radius: 9999px;
+    background: rgb(var(--borderstrong));
+  }
+
+  ::-webkit-scrollbar-thumb:hover {
+    background: rgb(var(--faint));
+  }
+}
+
+@layer components {
+  /* Markdown typography for assistant messages */
+  .md {
+    @apply text-[15px] leading-relaxed text-ink;
+  }
+
+  .md > * + * {
+    @apply mt-4;
+  }
+
+  .md h1,
+  .md h2,
+  .md h3,
+  .md h4 {
+    @apply font-bold text-ink;
+    /* more space above a heading than below it */
+    @apply mt-7 mb-3;
+  }
+
+  .md h1 { @apply text-[1.375rem]; }
+  .md h2 { @apply text-[1.2rem]; }
+  .md h3 { @apply text-[1.06rem]; }
+  .md h4 { @apply text-[1rem]; }
+
+  .md h1 + *,
+  .md h2 + *,
+  .md h3 + *,
+  .md h4 + * {
+    @apply mt-0;
+  }
+
+  .md p {
+    @apply mt-4;
+  }
+
+  .md ul {
+    @apply mt-4 list-disc space-y-1.5 pl-6;
+  }
+
+  .md ol {
+    @apply mt-4 list-decimal space-y-1.5 pl-6;
+  }
+
+  .md li::marker {
+    color: rgb(var(--teal));
+  }
+
+  .md a {
+    @apply text-teal underline decoration-teal/40 underline-offset-2 transition-colors hover:text-teal-dim hover:decoration-teal-dim/50;
+  }
+
+  .md strong {
+    @apply font-semibold text-ink;
+  }
+
+  .md blockquote {
+    @apply mt-4 border-l-2 border-borderstrong pl-4 text-muted italic;
+  }
+
+  .md hr {
+    @apply mt-6 border-border;
+  }
+
+  .md table {
+    @apply mt-4 w-full border-collapse text-sm;
+  }
+
+  .md th {
+    @apply border border-border bg-surface2 px-3 py-2 text-left font-semibold;
+  }
+
+  .md td {
+    @apply border border-border px-3 py-2 align-top;
+  }
+
+  .md img {
+    @apply mt-4 max-w-full rounded-xl;
   }
 }
 
 @layer utilities {
-  .glass {
-    @apply bg-slate-950/70 backdrop-blur-xl border-r border-white/5;
+  .dot-wave {
+    animation: dot-wave 1.2s cubic-bezier(0.45, 0, 0.55, 1) infinite;
   }
 
-  .glass-panel {
-    @apply bg-slate-900/50 backdrop-blur-md border border-white/5 shadow-xl;
+  @keyframes dot-wave {
+    0%, 60%, 100% {
+      transform: translateY(0);
+      opacity: 0.45;
+    }
+
+    30% {
+      transform: translateY(-3px);
+      opacity: 1;
+    }
   }
 
-  .glass-hover {
-    @apply hover:bg-white/5 transition-all duration-300;
+  .shadow-soft {
+    box-shadow: 0 1px 2px rgb(var(--shadow-ink) / 0.05), 0 4px 16px rgb(var(--shadow-ink) / 0.06);
   }
 
-  /* Custom Scrollbar */
-  .custom-scrollbar::-webkit-scrollbar {
-    width: 6px;
-    height: 6px;
+  .shadow-lift {
+    box-shadow: 0 2px 4px rgb(var(--shadow-ink) / 0.07), 0 12px 32px rgb(var(--shadow-ink) / 0.13);
   }
 
-  .custom-scrollbar::-webkit-scrollbar-track {
-    background: transparent;
+  .dark .shadow-soft {
+    box-shadow: 0 1px 2px rgb(0 0 0 / 0.25), 0 4px 16px rgb(0 0 0 / 0.2);
   }
 
-  .custom-scrollbar::-webkit-scrollbar-thumb {
-    @apply bg-white/10 rounded-full;
-  }
-
-  .custom-scrollbar::-webkit-scrollbar-thumb:hover {
-    @apply bg-white/20;
+  .dark .shadow-lift {
+    box-shadow: 0 2px 4px rgb(0 0 0 / 0.3), 0 12px 32px rgb(0 0 0 / 0.4);
   }
 }

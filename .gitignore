@@ -22,3 +22,8 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Impeccable working artifacts (regenerable; durable config/docs stay tracked)
+.impeccable/mocks/
+.impeccable/review/
+.impeccable/decision-payload*.json

@@ -6,7 +6,7 @@ class ErrorBoundary extends React.Component {
         this.state = { hasError: false, error: null, errorInfo: null };
     }
 
-    static getDerivedStateFromError(error) {
+    static getDerivedStateFromError(_error) {
         return { hasError: true };
     }
 
@@ -18,18 +18,19 @@ class ErrorBoundary extends React.Component {
     render() {
         if (this.state.hasError) {
             return (
-                <div className="min-h-screen flex items-center justify-center bg-red-900/20 text-white p-8">
-                    <div className="max-w-2xl w-full bg-black/50 p-6 rounded-xl border border-red-500/50">
-                        <h1 className="text-2xl font-bold text-red-500 mb-4">Something went wrong</h1>
-                        <div className="bg-black/50 p-4 rounded-lg overflow-auto mb-4 font-mono text-sm">
-                            <p className="text-red-400 font-bold mb-2">{this.state.error && this.state.error.toString()}</p>
-                            <pre className="text-gray-400">{this.state.errorInfo && this.state.errorInfo.componentStack}</pre>
+                <div className="flex min-h-screen items-center justify-center bg-bg p-6 text-ink">
+                    <div className="w-full max-w-2xl rounded-2xl border border-border bg-surface p-6 shadow-lift">
+                        <h1 className="mb-1 text-lg font-bold text-danger">Something went wrong</h1>
+                        <p className="mb-4 text-sm text-muted">AetherChat hit an unexpected error. Reloading usually fixes it.</p>
+                        <div className="mb-4 max-h-72 overflow-auto rounded-xl bg-surface2 p-4 font-mono text-xs">
+                            <p className="mb-2 font-semibold text-danger">{this.state.error && this.state.error.toString()}</p>
+                            <pre className="whitespace-pre-wrap text-muted">{this.state.errorInfo && this.state.errorInfo.componentStack}</pre>
                         </div>
                         <button
                             onClick={() => window.location.reload()}
-                            className="px-4 py-2 bg-red-600 hover:bg-red-700 rounded-lg transition-colors"
+                            className="rounded-xl bg-teal px-4 py-2 text-sm font-semibold text-teal-contrast transition-colors hover:bg-teal-dim"
                         >
-                            Reload Page
+                            Reload AetherChat
                         </button>
                     </div>
                 </div>

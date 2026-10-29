@@ -1,0 +1,165 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-10-29",
+  "title": "Design System: AetherChat",
+  "extensions": {
+    "colorMeta": {
+      "teal": { "role": "primary", "displayName": "True Turquoise", "canonical": "rgb(26 111 122)", "tonalRamp": ["#0B2E34", "#0F4750", "#1A6F7A", "#2E8791", "#4FA0A9", "#7BBDC3", "#AAD6D9", "#DEEEEF"] },
+      "tealdim": { "role": "primary", "displayName": "Turquoise Hover", "canonical": "rgb(18 89 98)" },
+      "tealcontrast": { "role": "primary", "displayName": "On-Turquoise Ink", "canonical": "rgb(255 255 255)" },
+      "tealsoft": { "role": "primary", "displayName": "Soft Turquoise Tint", "canonical": "rgb(226 238 237)" },
+      "ink": { "role": "neutral", "displayName": "Ink", "canonical": "rgb(19 52 60)", "tonalRamp": ["#0A1A1F", "#13343C", "#234A54", "#3A626B", "#5B7C84", "#84A0A6", "#B0C4C8", "#E3EAEB"] },
+      "muted": { "role": "neutral", "displayName": "Muted Ink", "canonical": "rgb(91 109 114)" },
+      "faint": { "role": "neutral", "displayName": "Faint Ink", "canonical": "rgb(95 113 119)" },
+      "bg": { "role": "neutral", "displayName": "Warm Paper", "canonical": "rgb(246 247 244)", "tonalRamp": ["#3F443E", "#5C615A", "#7D827A", "#9EA39B", "#BFC3BB", "#DDE0D8", "#EBEDE7", "#F6F7F4"] },
+      "surface": { "role": "neutral", "displayName": "Surface White", "canonical": "rgb(255 255 255)", "tonalRamp": ["#404A4B", "#5F6B6C", "#7E8B8C", "#9DABAC", "#BCC9CA", "#DBE4E5", "#EDF1F1", "#FFFFFF"] },
+      "surface2": { "role": "neutral", "displayName": "Surface Sink", "canonical": "rgb(239 241 236)" },
+      "border": { "role": "neutral", "displayName": "Hairline", "canonical": "rgb(227 229 224)" },
+      "borderstrong": { "role": "neutral", "displayName": "Hairline Strong", "canonical": "rgb(204 208 202)" },
+      "code": { "role": "neutral", "displayName": "Code Well", "canonical": "rgb(15 32 38)" },
+      "shadow-ink": { "role": "neutral", "displayName": "Shadow Ink", "canonical": "rgb(16 40 46)" },
+      "danger": { "role": "neutral", "displayName": "Brick Danger", "canonical": "rgb(169 58 50)", "tonalRamp": ["#401713", "#6E261F", "#A93A32", "#BE5B51", "#D07F73", "#E0A497", "#EFC9BE", "#F9E8E3"] },
+      "dangersoft": { "role": "neutral", "displayName": "Danger Wash", "canonical": "rgb(246 233 231)" },
+      "dark-teal": { "role": "primary", "displayName": "True Turquoise (Dark)", "canonical": "rgb(79 191 195)", "tonalRamp": ["#123A3D", "#17555A", "#1F6E74", "#2E8A90", "#4FBFC3", "#79D0D3", "#A3E0E2", "#DDF2F3"] },
+      "dark-bg": { "role": "neutral", "displayName": "Warm Paper (Dark)", "canonical": "rgb(22 25 25)" },
+      "dark-surface": { "role": "neutral", "displayName": "Surface White (Dark)", "canonical": "rgb(30 34 34)" },
+      "dark-ink": { "role": "neutral", "displayName": "Ink (Dark)", "canonical": "rgb(231 236 236)" }
+    },
+    "typographyMeta": {
+      "display": { "displayName": "Display", "purpose": "Source Serif 4 greeting only — the serif's single sanctioned appearance." },
+      "headline": { "displayName": "Headline", "purpose": "Page titles and markdown h1; markdown descends h2 19.2px to h4 16px, all 700." },
+      "title": { "displayName": "Title", "purpose": "Dialog headings 16px/700; panel headers 14px/600; wordmark 17px/700 tight." },
+      "body": { "displayName": "Body", "purpose": "15px/1.625 reading type in thread, composer, transcripts — never below 15px." },
+      "label": { "displayName": "Label", "purpose": "14px/500-600 UI chrome: buttons, nav, inputs, pills. Micro-copy 12px, disclaimers 11px." },
+      "mono": { "displayName": "Mono", "purpose": "JetBrains Mono for code (13.4px/1.6 in blocks), timestamps, counters." }
+    },
+    "shadows": [
+      { "name": "shadow-soft", "value": "0 1px 2px rgb(var(--shadow-ink) / 0.05), 0 4px 16px rgb(var(--shadow-ink) / 0.06)", "purpose": "Resting state of floatable surfaces; dark: 0 1px 2px rgb(0 0 0 / 0.25), 0 4px 16px rgb(0 0 0 / 0.2)." },
+      { "name": "shadow-lift", "value": "0 2px 4px rgb(var(--shadow-ink) / 0.07), 0 12px 32px rgb(var(--shadow-ink) / 0.13)", "purpose": "Floated or focused state — dropdowns, modals, focused composer; dark: 0 2px 4px rgb(0 0 0 / 0.3), 0 12px 32px rgb(0 0 0 / 0.4)." }
+    ],
+    "motion": [
+      { "name": "ease-entrance", "value": "cubic-bezier(0.16, 1, 0.3, 1)", "purpose": "Framer entrances on state change: messages (200ms, y 8), dropdowns (150ms, y -6 scale 0.98), modals (180ms, scale 0.97)." },
+      { "name": "duration-micro", "value": "150-200ms ease-out", "purpose": "Color/border state transitions; nothing exceeds 200ms." },
+      { "name": "dot-wave", "value": "1.2s cubic-bezier(0.45, 0, 0.55, 1) infinite", "purpose": "Loading dots: translateY(-3px) + opacity 0.45→1 at the 30% keyframe." }
+    ],
+    "breakpoints": [
+      { "name": "sm", "value": "640px" },
+      { "name": "md", "value": "768px" },
+      { "name": "lg", "value": "1024px — sidebar becomes a static rail; 5/7 audio grid activates" }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Saturated turquoise fill for a view's single primary action; collapses to Surface Sink when disabled.",
+      "html": "<button class=\"ds-btn-primary\">Save &amp; continue</button>",
+      "css": ".ds-btn-primary { background: rgb(var(--teal)); color: rgb(var(--tealcontrast)); border: none; border-radius: 12px; padding: 10px 16px; font: 600 14px/1.4 \"Schibsted Grotesk\", system-ui, sans-serif; cursor: pointer; transition: background-color 150ms ease-out; } .ds-btn-primary:hover { background: rgb(var(--tealdim)); } .ds-btn-primary:focus-visible { outline: 2px solid rgb(var(--teal) / 0.75); outline-offset: 2px; } .ds-btn-primary:disabled { background: rgb(var(--surface2)); color: rgb(var(--faint)); cursor: not-allowed; }"
+    },
+    {
+      "name": "Secondary Button",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "Outlined surface button for secondary actions like New chat; carries a turquoise leading icon.",
+      "html": "<button class=\"ds-btn-secondary\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"rgb(var(--teal))\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M5 12h14\"/><path d=\"M12 5v14\"/></svg>New chat</button>",
+      "css": ".ds-btn-secondary { display: inline-flex; align-items: center; gap: 10px; background: rgb(var(--bg)); color: rgb(var(--ink)); border: 1px solid rgb(var(--border)); border-radius: 12px; padding: 10px 14px; font: 600 14px/1.4 \"Schibsted Grotesk\", system-ui, sans-serif; cursor: pointer; transition: background-color 150ms ease-out, border-color 150ms ease-out; } .ds-btn-secondary:hover { background: rgb(var(--surface2)); border-color: rgb(var(--borderstrong)); } .ds-btn-secondary:focus-visible { outline: 2px solid rgb(var(--teal) / 0.75); outline-offset: 2px; }"
+    },
+    {
+      "name": "Ghost Icon Button",
+      "kind": "button",
+      "refersTo": "button-ghost",
+      "description": "Text-only icon control in muted ink; fills Surface Sink and darkens to Ink on hover.",
+      "html": "<button class=\"ds-btn-ghost\" aria-label=\"Close\"><svg width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M18 6 6 18\"/><path d=\"m6 6 12 12\"/></svg></button>",
+      "css": ".ds-btn-ghost { display: inline-flex; align-items: center; justify-content: center; background: transparent; color: rgb(var(--muted)); border: none; border-radius: 10px; padding: 8px; cursor: pointer; transition: background-color 150ms ease-out, color 150ms ease-out; } .ds-btn-ghost:hover { background: rgb(var(--surface2)); color: rgb(var(--ink)); } .ds-btn-ghost:focus-visible { outline: 2px solid rgb(var(--teal) / 0.75); outline-offset: 2px; }"
+    },
+    {
+      "name": "Text Input",
+      "kind": "input",
+      "refersTo": "input-field",
+      "description": "Paper-filled 12px-radius field; focus turns the border turquoise and adds the 25% turquoise ring.",
+      "html": "<input class=\"ds-input\" type=\"text\" placeholder=\"gsk_...\" />",
+      "css": ".ds-input { width: 100%; background: rgb(var(--bg)); color: rgb(var(--ink)); border: 1px solid rgb(var(--border)); border-radius: 12px; padding: 10px 14px; font: 400 14px/1.4 \"Schibsted Grotesk\", system-ui, sans-serif; caret-color: rgb(var(--teal)); outline: none; transition: border-color 150ms ease-out, box-shadow 150ms ease-out; } .ds-input::placeholder { color: rgb(var(--faint)); } .ds-input:focus { border-color: rgb(var(--teal)); box-shadow: 0 0 0 2px rgb(var(--teal) / 0.25); } .ds-input:focus-visible { outline: none; }"
+    },
+    {
+      "name": "Nav Item",
+      "kind": "nav",
+      "refersTo": "nav-item-active",
+      "description": "Sidebar view item; active state is the Soft-Tint Rule — turquoise wash plus turquoise semibold text.",
+      "html": "<nav class=\"ds-nav\" aria-label=\"Views\"><button class=\"ds-nav-item ds-nav-item--active\" aria-current=\"page\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z\"/></svg>Chat</button><button class=\"ds-nav-item\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M9 18V5l12-2v13\"/><circle cx=\"6\" cy=\"18\" r=\"3\"/><circle cx=\"18\" cy=\"16\" r=\"3\"/></svg>Transcription</button></nav>",
+      "css": ".ds-nav { display: flex; flex-direction: column; gap: 2px; } .ds-nav-item { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; background: transparent; color: rgb(var(--muted)); border: none; border-radius: 12px; padding: 8px 12px; font: 500 14px/1.4 \"Schibsted Grotesk\", system-ui, sans-serif; cursor: pointer; transition: background-color 150ms ease-out, color 150ms ease-out; } .ds-nav-item:hover { background: rgb(var(--surface2)); color: rgb(var(--ink)); } .ds-nav-item--active, .ds-nav-item--active:hover { background: rgb(var(--tealsoft)); color: rgb(var(--teal)); font-weight: 600; } .ds-nav-item:focus-visible { outline: 2px solid rgb(var(--teal) / 0.75); outline-offset: 2px; }"
+    },
+    {
+      "name": "Model Pill",
+      "kind": "nav",
+      "refersTo": "pill-model",
+      "description": "Top-bar model selector trigger; opening adds the turquoise border and 25% ring, dropdown floats on shadow-lift.",
+      "html": "<button class=\"ds-pill\" aria-haspopup=\"listbox\" aria-expanded=\"false\"><span>Llama 3.3 70B Versatile</span><svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"m6 9 6 6 6-6\"/></svg></button>",
+      "css": ".ds-pill { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 256px; background: rgb(var(--surface)); color: rgb(var(--ink)); border: 1px solid rgb(var(--border)); border-radius: 9999px; padding: 8px 14px; font: 600 14px/1.4 \"Schibsted Grotesk\", system-ui, sans-serif; box-shadow: 0 1px 2px rgb(var(--shadow-ink) / 0.05), 0 4px 16px rgb(var(--shadow-ink) / 0.06); cursor: pointer; transition: border-color 150ms ease-out, box-shadow 150ms ease-out; } .ds-pill svg { color: rgb(var(--faint)); } .ds-pill:hover { border-color: rgb(var(--borderstrong)); } .ds-pill[aria-expanded=\"true\"], .ds-pill:focus-visible { border-color: rgb(var(--teal)); box-shadow: 0 0 0 2px rgb(var(--teal) / 0.25); outline: none; }"
+    },
+    {
+      "name": "Suggestion Chip",
+      "kind": "chip",
+      "refersTo": "chip-suggestion",
+      "description": "Empty-state pill that hands its prompt to the composer; hovers to turquoise border and text.",
+      "html": "<button class=\"ds-chip\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5\"/><path d=\"M9 18h6\"/><path d=\"M10 22h4\"/></svg>Draft an email</button>",
+      "css": ".ds-chip { display: inline-flex; align-items: center; gap: 8px; background: rgb(var(--surface)); color: rgb(var(--muted)); border: 1px solid rgb(var(--border)); border-radius: 9999px; padding: 8px 16px; font: 400 14px/1.4 \"Schibsted Grotesk\", system-ui, sans-serif; box-shadow: 0 1px 2px rgb(var(--shadow-ink) / 0.05), 0 4px 16px rgb(var(--shadow-ink) / 0.06); cursor: pointer; transition: border-color 150ms ease-out, color 150ms ease-out; } .ds-chip:hover { border-color: rgb(var(--teal)); color: rgb(var(--teal)); } .ds-chip:focus-visible { outline: 2px solid rgb(var(--teal) / 0.75); outline-offset: 2px; }"
+    },
+    {
+      "name": "Panel Card",
+      "kind": "card",
+      "refersTo": "card-panel",
+      "description": "16px shell with hairline + shadow-soft; headers divide by full-width hairline, not inner boxes.",
+      "html": "<div class=\"ds-card\"><div class=\"ds-card-head\"><h3>Recent transcriptions</h3></div><p class=\"ds-card-body\">Upload audio or record directly — segments stream into the transcript panel on the right.</p></div>",
+      "css": ".ds-card { background: rgb(var(--surface)); color: rgb(var(--ink)); border: 1px solid rgb(var(--border)); border-radius: 16px; box-shadow: 0 1px 2px rgb(var(--shadow-ink) / 0.05), 0 4px 16px rgb(var(--shadow-ink) / 0.06); overflow: hidden; } .ds-card-head { padding: 12px 16px; border-bottom: 1px solid rgb(var(--border)); } .ds-card-head h3 { margin: 0; font: 600 14px/1.4 \"Schibsted Grotesk\", system-ui, sans-serif; } .ds-card-body { margin: 0; padding: 20px; font: 400 14px/1.6 \"Schibsted Grotesk\", system-ui, sans-serif; color: rgb(var(--muted)); }"
+    },
+    {
+      "name": "User Message Bubble",
+      "kind": "custom",
+      "refersTo": "card-panel",
+      "description": "Right-aligned recessed Surface Sink bubble at reading size; tool row reveals on hover.",
+      "html": "<div class=\"ds-bubble-wrap\"><div class=\"ds-bubble\">Summarize the release notes and call out anything that affects the API.</div><div class=\"ds-bubble-meta\">Edited</div></div>",
+      "css": ".ds-bubble-wrap { display: flex; flex-direction: column; align-items: flex-end; max-width: 85%; margin-left: auto; } .ds-bubble { background: rgb(var(--surface2)); color: rgb(var(--ink)); border-radius: 16px; padding: 10px 16px; font: 400 15px/1.625 \"Schibsted Grotesk\", system-ui, sans-serif; white-space: pre-wrap; } .ds-bubble-meta { margin-top: 4px; padding-right: 4px; font: 400 11px/1.4 \"Schibsted Grotesk\", system-ui, sans-serif; color: rgb(var(--faint)); }"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Well-Kept Instrument",
+    "overview": "AetherChat is the modern AI chat interface played straight: left rail, centered thread, rounded composer. The identity is not novelty but execution — the category's familiar shape delivered at a craft level where every detail is deliberate. Warm-neutral paper replaces clinical white as the page ground; teal-slate ink replaces gray as the text voice; a single true-turquoise accent carries every interactive promise. The result should feel like a well-kept physical instrument: comfortable, precise, and trustworthy — a bring-your-own-key tool where the key and the history never leave the device, behaving like the tools people already know. Structure comes from hairline borders, not heavy chrome. Shadows exist but whisper (5–6% alpha ceilings); surfaces are otherwise flat. Space is generous around the reading column and tight inside controls. Everything ships twice: every token has a dark counterpart, and dark mode is a full sibling, not an afterthought — applied via a .dark class before first paint so there is no flash.",
+    "keyCharacteristics": [
+      "One accent (true turquoise) used sparingly: fills, links, focus, selection, list markers — nothing else gets hue.",
+      "Depth = hairline border + soft tinted shadow, always paired; never shadow alone, never heavy alpha.",
+      "Radius ladder: 8/10/12px controls inside 16px shells; circles only for icon-only round actions.",
+      "15px/1.625 reading type in the thread; 14px chrome; 11–12px micro-copy; JetBrains Mono for anything code-adjacent.",
+      "Motion is micro: 150–200ms ease-out color and border transitions; 150–200ms opacity/offset entrances on state change; no scroll-triggered reveals.",
+      "Icons are Lucide stroke glyphs at 16–18px; no illustration, no imagery, no logo beyond the rounded-square \"A\" mark."
+    ],
+    "rules": [
+      { "name": "The One Accent Rule", "body": "Turquoise is the only accent. It names interactivity — fills, links, focus, selection — and nothing else receives a hue. Danger exists solely for destructive/alert states. No second accent, ever.", "section": "colors" },
+      { "name": "The White-Is-a-Surface Rule", "body": "In light mode, pure white is a raised surface color, never the page ground; the ground is always warm paper (#F6F7F4). Dark mode mirrors the structure (#161919 ground, #1E2222 surface, #262B2B recess).", "section": "colors" },
+      { "name": "The Soft-Tint Rule", "body": "Selected and active states use the turquoise tint (#E2EEED / #1B3335) with turquoise text. Saturated turquoise fill is reserved for a view's single primary action. Selection is a wash, not a shout.", "section": "colors" },
+      { "name": "The Two-Voice Rule", "body": "Schibsted Grotesk is the only UI face. Source Serif 4 appears exactly once — the empty-state greeting — and never on headings, buttons, labels, or body text. Two voices, two jobs, no third.", "section": "typography" },
+      { "name": "The Fifteen-Pixel Thread Rule", "body": "Reading surfaces (messages, composer, transcripts) are 15px with 1.625 line height; chrome is 14px; meta and micro-copy are 12px or 11px. Long-form text never shrinks below 15px, and UI labels never grow to 15px.", "section": "typography" },
+      { "name": "The 46rem Thread Rule", "body": "The chat column is capped at 46rem (~90 characters at 15px). This measure is brief-pinned canon and deliberately overrides any 65–75ch editorial floor — do not widen it, and do not apply that floor to the thread.", "section": "typography" },
+      { "name": "The Border-First Rule", "body": "Depth is hairline border first, soft shadow second. A floating surface always has both; a shadow without a border, or a shadow darker than the vocabulary above, is off-system.", "section": "elevation" },
+      { "name": "The State-Lift Rule", "body": "shadow-soft is the rest state; shadow-lift is earned by state — open, focused, or modal. Shadows respond to interaction; they are never decoration on static content.", "section": "elevation" },
+      { "name": "The Nested-Corner Rule", "body": "Corners soften as elements nest: 16px shells carry 10–12px controls inside them, never the reverse. Circles are reserved for icon-only round actions (send, play, mic) and true pills.", "section": "elevation" }
+    ],
+    "dos": [
+      "Do add every new color as an rgb triplet in both :root and .dark in the same edit, and consume it as rgb(var(--token)) — the theme pair is the unit of work.",
+      "Do use the turquoise tint (#E2EEED / #1B3335) + turquoise text for selection and active states; reserve saturated turquoise fill for the view's single primary action.",
+      "Do pair every floating surface: 1px hairline + shadow-soft at rest, shadow-lift when floated or focused.",
+      "Do keep the focus signature consistent: turquoise border + ring-2 ring-teal/25 on fields and pills; 2px turquoise :focus-visible outline elsewhere.",
+      "Do use JetBrains Mono for code, timestamps, and counters, and 11–12px Faint Ink for micro-copy and disclaimers.",
+      "Do keep motion micro: 150–200ms ease-out transitions, opacity/6–8px-offset entrances, the dot-wave for loading."
+    ],
+    "donts": [
+      "Don't introduce a second accent hue, decorative gradient fills on controls or surfaces, or glassy panels. The only sanctioned gradient is the thread's paper-to-transparent scrim under the docked composer; the only blur is the top bar's backdrop.",
+      "Don't set anything in Source Serif 4 except the empty-state greeting (Two-Voice Rule).",
+      "Don't hardcode themed hex values in component code — reference the CSS tokens. Only canvas/WaveSurfer-style drawing that cannot read CSS variables may pin accent values, and then the shipped pair (#1A6F7A light / #4FBFC3 dark).",
+      "Don't exceed the shadow vocabulary's alphas, ship a shadow without its hairline, or use pure black shadows in light mode (Shadow Ink tints them).",
+      "Don't widen the thread beyond 46rem or resize the reading type below 15px.",
+      "Don't use scroll-triggered entrance reveals or any transition over 200ms (dot-wave excepted).",
+      "Don't report feedback through alert()/confirm() — toasts (top-center) are the channel."
+    ]
+  }
+}

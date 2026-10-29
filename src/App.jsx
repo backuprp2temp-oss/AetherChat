@@ -15,6 +15,12 @@ function App() {
   const [currentView, setCurrentView] = useState('chat'); // 'chat', 'transcription', or 'tts'
   const [systemPrompt, setSystemPrompt] = useState(() => localStorage.getItem('groq_system_prompt') || '');
 
+  // Theme: 'system' | 'light' | 'dark'
+  const [theme, setTheme] = useState(() => localStorage.getItem('aether_theme') || 'system');
+  const [resolvedTheme, setResolvedTheme] = useState(() =>
+    window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
+  );
+
   // Session Management
   const [sessions, setSessions] = useState(() => {
     const saved = localStorage.getItem('chat_sessions');
@@ -30,6 +36,19 @@ function App() {
   // Derived state for current messages
   const currentSession = sessions.find(s => s.id === currentSessionId);
   const messages = currentSession ? currentSession.messages : [];
+
+  useEffect(() => {
+    localStorage.setItem('aether_theme', theme);
+    const mq = window.matchMedia('(prefers-color-scheme: dark)');
+    const apply = () => {
+      const resolved = theme === 'system' ? (mq.matches ? 'dark' : 'light') : theme;
+      document.documentElement.classList.toggle('dark', resolved === 'dark');
+      setResolvedTheme(resolved);
+    };
+    apply();
+    mq.addEventListener('change', apply);
+    return () => mq.removeEventListener('change', apply);
+  }, [theme]);
 
   useEffect(() => {
     if (apiKey) {
@@ -130,8 +149,6 @@ function App() {
       }
     } catch (error) {
       console.error('Error generating title:', error);
-      // Fallback to truncation is handled by the initial state or previous logic if we want, 
-      // but here we just fail silently and keep "New Chat" or the truncated version if we kept that logic.
     }
   };
 
@@ -252,8 +269,8 @@ function App() {
     // The edited message itself will be replaced by the new user node
     const messagesToKeep = messages.slice(0, index);
 
-    // Optimistic update
-    const userMessage = { role: 'user', content: newContent };
+    // Optimistic update; the replacement carries an edited mark
+    const userMessage = { role: 'user', content: newContent, edited: true };
     const updatedMessages = [...messagesToKeep, userMessage];
 
     updateCurrentSessionMessages(updatedMessages);
@@ -308,8 +325,11 @@ function App() {
           setCurrentModel('moonshotai/kimi-k2-instruct-0905');
         }
       }}
+      theme={theme}
+      setTheme={setTheme}
+      resolvedTheme={resolvedTheme}
     >
-      <Toaster position="top-center" theme="dark" />
+      <Toaster position="top-center" theme={resolvedTheme} />
       <ApiKeyModal
         isOpen={isApiKeyModalOpen}
         onClose={() => setIsApiKeyModalOpen(false)}

@@ -1,9 +1,10 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { Mic, Play, Pause, Download, Loader2, Volume2, Trash2, User, Clock, FastForward, History } from 'lucide-react';
+import { Play, Pause, Download, Loader2, Volume2, Trash2, User, History } from 'lucide-react';
 import { cn } from '../lib/utils';
 import { toast } from 'sonner';
 import WaveSurfer from 'wavesurfer.js';
 import { saveTrack, getAllTracks, deleteTrack } from '../lib/audioStorage';
+import { modelName } from '../lib/models';
 
 const PLAYAI_VOICES = [
     "Angelo-PlayAI", "Aaliyah-PlayAI", "Adelaide-PlayAI", "Arista-PlayAI", "Atlas-PlayAI",
@@ -55,14 +56,16 @@ export function TTSInterface({ apiKey, model }) {
                 wavesurfer.current.destroy();
             }
 
+            const isDark = document.documentElement.classList.contains('dark');
+
             wavesurfer.current = WaveSurfer.create({
                 container: waveformRef.current,
-                waveColor: 'rgba(255, 255, 255, 0.2)',
-                progressColor: '#a855f7', // Purple-500
-                cursorColor: '#d8b4fe',
+                waveColor: isDark ? 'rgba(231, 236, 236, 0.28)' : 'rgba(19, 52, 60, 0.28)',
+                progressColor: isDark ? '#4FBFC3' : '#1B7580',
+                cursorColor: isDark ? '#4FBFC3' : '#1B7580',
                 barWidth: 2,
                 barGap: 3,
-                height: 128,
+                height: 96,
                 responsive: true,
                 normalize: true,
                 backend: 'WebAudio',
@@ -172,7 +175,7 @@ export function TTSInterface({ apiKey, model }) {
         if (!track?.url) return;
         const a = document.createElement('a');
         a.href = track.url;
-        a.download = `voice-studio-${track.id}.mp3`;
+        a.download = `aetherchat-speech-${track.id}.mp3`;
         document.body.appendChild(a);
         a.click();
         document.body.removeChild(a);
@@ -200,241 +203,224 @@ export function TTSInterface({ apiKey, model }) {
     };
 
     return (
-        <div className="flex flex-col h-full max-w-7xl mx-auto p-4 lg:p-8 gap-8 overflow-y-auto custom-scrollbar">
-            <div className="flex items-center justify-between shrink-0">
-                <div>
-                    <h1 className="text-3xl font-bold bg-gradient-to-r from-primary to-purple-400 bg-clip-text text-transparent">
-                        Voice Studio
-                    </h1>
-                    <p className="text-muted-foreground mt-1">
-                        Create lifelike speech with {model || 'PlayAI TTS'}
-                    </p>
+        <div className="h-full overflow-y-auto">
+            <div className="mx-auto flex h-full max-w-6xl flex-col gap-6 p-4 lg:p-8">
+                {/* Page header */}
+                <div className="flex shrink-0 items-start justify-between gap-4">
+                    <div>
+                        <h1 className="text-[22px] font-bold tracking-tight text-ink">Speech</h1>
+                        <p className="mt-0.5 text-sm text-muted">
+                            Lifelike text-to-speech with {modelName(model || 'playai-tts')}.
+                        </p>
+                    </div>
+                    <div className="hidden items-center gap-1.5 rounded-full border border-border bg-surface px-3 py-1.5 text-xs font-medium text-muted md:flex">
+                        <History className="h-3.5 w-3.5" />
+                        {history.length} saved
+                    </div>
                 </div>
-                <div className="hidden md:flex items-center gap-2 px-3 py-1.5 bg-white/5 rounded-full border border-white/10 text-xs font-medium text-muted-foreground">
-                    <History className="w-3.5 h-3.5" />
-                    <span>{history.length} Generations</span>
-                </div>
-            </div>
 
-            <div className="grid lg:grid-cols-12 gap-8 flex-1 min-h-0">
-                {/* Left Column: Controls (4 cols) */}
-                <div className="lg:col-span-4 flex flex-col gap-6">
-                    {/* Voice Selector */}
-                    <div className="space-y-2 shrink-0">
-                        <label className="text-sm font-medium text-muted-foreground ml-1">Voice Model</label>
-                        <div className="relative group">
-                            <div className="absolute inset-0 bg-gradient-to-r from-primary/20 to-purple-600/20 rounded-xl blur-sm opacity-0 group-hover:opacity-100 transition-opacity"></div>
-                            <div className="relative flex items-center gap-3 bg-[#1a1f2e] p-3 rounded-xl border border-white/10 hover:border-primary/30 transition-colors">
-                                <div className="w-8 h-8 rounded-lg bg-primary/20 flex items-center justify-center">
-                                    <User className="w-4 h-4 text-primary" />
-                                </div>
+                <div className="grid min-h-0 flex-1 gap-6 lg:grid-cols-12">
+                    {/* Left column: controls */}
+                    <div className="flex min-h-0 flex-col gap-5 lg:col-span-5">
+                        <div className="shrink-0 space-y-1.5">
+                            <label htmlFor="voice" className="text-sm font-semibold text-ink">Voice</label>
+                            <div className="relative">
+                                <User className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-faint" />
                                 <select
+                                    id="voice"
                                     value={voice}
                                     onChange={(e) => setVoice(e.target.value)}
-                                    className="bg-transparent border-none focus:ring-0 text-sm w-full text-foreground [&>option]:bg-[#1a1f2e] cursor-pointer"
+                                    className="w-full cursor-pointer appearance-none rounded-xl border border-border bg-surface py-2.5 pl-10 pr-9 text-sm text-ink focus:border-teal focus:outline-none focus:ring-2 focus:ring-teal/25"
                                 >
                                     {PLAYAI_VOICES.map(v => (
                                         <option key={v} value={v}>{v.replace('-PlayAI', '')}</option>
                                     ))}
                                 </select>
+                                <svg className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-faint" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
                             </div>
                         </div>
-                    </div>
 
-                    {/* Text Input */}
-                    <div className="flex-1 flex flex-col gap-2 min-h-[200px]">
-                        <div className="flex justify-between items-center px-1">
-                            <label className="text-sm font-medium text-muted-foreground">Script</label>
-                            <span className={cn(
-                                "text-xs font-mono",
-                                text.length > MAX_CHARS ? "text-red-500 font-bold" : "text-muted-foreground/50"
-                            )}>
-                                {text.length} / {MAX_CHARS}
-                            </span>
-                        </div>
-                        <div className="flex-1 relative group">
-                            <textarea
-                                value={text}
-                                onChange={(e) => setText(e.target.value)}
-                                placeholder="Type something amazing..."
-                                className={cn(
-                                    "w-full h-full p-4 bg-white/5 border rounded-2xl focus:outline-none focus:ring-1 transition-all resize-none custom-scrollbar text-base leading-relaxed",
-                                    text.length > MAX_CHARS
-                                        ? "border-red-500/50 focus:border-red-500 focus:ring-red-500/20"
-                                        : "border-white/10 focus:border-primary/50 focus:ring-primary/50"
+                        <div className="flex min-h-[180px] flex-1 flex-col gap-1.5">
+                            <div className="flex items-center justify-between">
+                                <label htmlFor="script" className="text-sm font-semibold text-ink">Script</label>
+                                <span className={cn(
+                                    "font-mono text-xs",
+                                    text.length > MAX_CHARS ? "font-bold text-danger" : "text-faint"
+                                )}>
+                                    {text.length} / {MAX_CHARS}
+                                </span>
+                            </div>
+                            <div className="relative min-h-0 flex-1">
+                                <textarea
+                                    id="script"
+                                    value={text}
+                                    onChange={(e) => setText(e.target.value)}
+                                    placeholder="Type or paste the text you want spoken…"
+                                    className={cn(
+                                        "h-full w-full resize-none rounded-2xl border bg-surface p-4 text-[15px] leading-relaxed text-ink placeholder:text-faint focus:outline-none focus:ring-2 focus:ring-teal/25",
+                                        text.length > MAX_CHARS
+                                            ? "border-danger focus:border-danger"
+                                            : "border-border focus:border-teal"
+                                    )}
+                                />
+                                {text && (
+                                    <button
+                                        onClick={() => setText('')}
+                                        className="absolute right-3 top-3 rounded-lg p-1.5 text-faint transition-colors hover:bg-surface2 hover:text-ink"
+                                        title="Clear text"
+                                        aria-label="Clear text"
+                                    >
+                                        <Trash2 className="h-4 w-4" />
+                                    </button>
                                 )}
-                            />
-                            {text && (
-                                <button
-                                    onClick={() => setText('')}
-                                    className="absolute top-4 right-4 p-2 hover:bg-white/10 rounded-lg transition-colors text-muted-foreground hover:text-foreground"
-                                    title="Clear text"
-                                >
-                                    <Trash2 className="w-4 h-4" />
-                                </button>
-                            )}
-                        </div>
-                    </div>
-
-                    {/* Generate Button */}
-                    <button
-                        onClick={handleGenerate}
-                        disabled={!text.trim() || text.length > MAX_CHARS || isLoading}
-                        className={cn(
-                            "w-full py-4 rounded-xl flex items-center justify-center gap-3 font-bold text-white transition-all duration-300 shadow-lg shrink-0",
-                            !text.trim() || text.length > MAX_CHARS || isLoading
-                                ? "bg-white/5 text-muted-foreground cursor-not-allowed shadow-none"
-                                : "bg-gradient-to-r from-primary to-purple-600 hover:scale-[1.02] shadow-primary/25"
-                        )}
-                    >
-                        {isLoading ? (
-                            <>
-                                <Loader2 className="w-5 h-5 animate-spin" />
-                                Generating Audio...
-                            </>
-                        ) : (
-                            <>
-                                <Volume2 className="w-5 h-5" />
-                                Generate Speech
-                            </>
-                        )}
-                    </button>
-                </div>
-
-                {/* Right Column: Studio (8 cols) */}
-                <div className="lg:col-span-8 flex flex-col gap-6">
-                    {/* Main Player */}
-                    <div className="bg-[#0a0a0a] rounded-3xl border border-white/10 p-6 shadow-2xl relative overflow-hidden group shrink-0">
-                        <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-primary to-purple-600 opacity-20"></div>
-
-                        {currentTrack ? (
-                            <div className="space-y-6 animate-in fade-in duration-500">
-                                <div className="flex items-start justify-between gap-4">
-                                    <div>
-                                        <h3 className="font-semibold text-lg text-white flex items-center gap-2">
-                                            {currentTrack.voice.replace('-PlayAI', '')}
-                                            <span className="text-xs font-normal text-muted-foreground px-2 py-0.5 rounded-full bg-white/5 border border-white/5">
-                                                {new Date(currentTrack.timestamp).toLocaleTimeString()}
-                                            </span>
-                                        </h3>
-                                        <p className="text-sm text-muted-foreground line-clamp-1 mt-1 max-w-md">
-                                            {currentTrack.text}
-                                        </p>
-                                    </div>
-                                    <button
-                                        onClick={() => handleDownload(currentTrack)}
-                                        className="p-2 hover:bg-white/10 rounded-lg transition-colors text-muted-foreground hover:text-white"
-                                        title="Download MP3"
-                                    >
-                                        <Download className="w-5 h-5" />
-                                    </button>
-                                </div>
-
-                                {/* Waveform Container */}
-                                <div className="relative py-4">
-                                    <div ref={waveformRef} className="w-full" />
-                                </div>
-
-                                {/* Controls */}
-                                <div className="flex items-center justify-center gap-6">
-                                    <button
-                                        onClick={toggleSpeed}
-                                        className="text-xs font-mono font-medium text-muted-foreground hover:text-white w-12 transition-colors"
-                                        title="Playback Speed"
-                                    >
-                                        {playbackSpeed}x
-                                    </button>
-
-                                    <button
-                                        onClick={togglePlayPause}
-                                        className="w-14 h-14 rounded-full bg-white text-black flex items-center justify-center hover:scale-105 transition-transform shadow-lg shadow-white/10"
-                                    >
-                                        {isPlaying ? (
-                                            <Pause className="w-6 h-6 fill-current" />
-                                        ) : (
-                                            <Play className="w-6 h-6 fill-current ml-1" />
-                                        )}
-                                    </button>
-
-                                    <div className="w-12"></div> {/* Spacer for balance */}
-                                </div>
                             </div>
-                        ) : (
-                            <div className="h-[280px] flex flex-col items-center justify-center text-muted-foreground/30 gap-4">
-                                <div className="w-20 h-20 rounded-full bg-white/5 flex items-center justify-center">
-                                    <Volume2 className="w-10 h-10" />
-                                </div>
-                                <p className="font-medium">Ready to create</p>
-                            </div>
-                        )}
-                    </div>
-
-                    {/* History Playlist */}
-                    <div className="flex-1 bg-white/5 rounded-3xl border border-white/5 overflow-hidden flex flex-col min-h-[300px]">
-                        <div className="p-4 border-b border-white/5 bg-white/5 flex items-center justify-between shrink-0">
-                            <h3 className="font-semibold text-sm text-muted-foreground uppercase tracking-wider">Recent Generations</h3>
                         </div>
 
-                        <div className="flex-1 overflow-y-auto custom-scrollbar p-2 space-y-1">
-                            {history.length === 0 ? (
-                                <div className="flex flex-col items-center justify-center h-full text-muted-foreground/40 gap-2 py-12">
-                                    <History className="w-8 h-8" />
-                                    <p className="text-sm">No history yet</p>
-                                </div>
+                        <button
+                            onClick={handleGenerate}
+                            disabled={!text.trim() || text.length > MAX_CHARS || isLoading}
+                            className="flex w-full shrink-0 items-center justify-center gap-2 rounded-xl bg-teal px-4 py-3 text-sm font-semibold text-teal-contrast transition-colors duration-150 hover:bg-teal-dim disabled:cursor-not-allowed disabled:bg-surface2 disabled:text-faint"
+                        >
+                            {isLoading ? (
+                                <>
+                                    <Loader2 className="h-4 w-4 animate-spin" />
+                                    Generating…
+                                </>
                             ) : (
-                                history.map((track) => (
-                                    <div
-                                        key={track.id}
-                                        onClick={() => setCurrentTrack(track)}
-                                        className={cn(
-                                            "group flex items-center gap-4 p-3 rounded-xl cursor-pointer transition-all duration-200 border border-transparent",
-                                            currentTrack?.id === track.id
-                                                ? "bg-primary/10 border-primary/20"
-                                                : "hover:bg-white/5 hover:border-white/5"
-                                        )}
-                                    >
-                                        <div className={cn(
-                                            "w-10 h-10 rounded-lg flex items-center justify-center shrink-0 transition-colors",
-                                            currentTrack?.id === track.id ? "bg-primary/20 text-primary" : "bg-white/5 text-muted-foreground"
-                                        )}>
-                                            {currentTrack?.id === track.id && isPlaying ? (
-                                                <div className="flex gap-0.5 items-end h-3">
-                                                    <div className="w-1 bg-current animate-[bounce_1s_infinite] h-2"></div>
-                                                    <div className="w-1 bg-current animate-[bounce_1.2s_infinite] h-3"></div>
-                                                    <div className="w-1 bg-current animate-[bounce_0.8s_infinite] h-1.5"></div>
-                                                </div>
-                                            ) : (
-                                                <Play className="w-4 h-4 ml-0.5" />
-                                            )}
-                                        </div>
+                                <>
+                                    <Volume2 className="h-4 w-4" />
+                                    Generate speech
+                                </>
+                            )}
+                        </button>
+                    </div>
 
-                                        <div className="flex-1 min-w-0">
-                                            <div className="flex items-center justify-between mb-0.5">
-                                                <span className={cn(
-                                                    "font-medium text-sm truncate",
-                                                    currentTrack?.id === track.id ? "text-primary" : "text-foreground"
-                                                )}>
-                                                    {track.voice.replace('-PlayAI', '')}
+                    {/* Right column: player & history */}
+                    <div className="flex min-h-0 flex-col gap-6 lg:col-span-7">
+                        <div className="shrink-0 rounded-2xl border border-border bg-surface p-5 shadow-soft">
+                            {currentTrack ? (
+                                <div className="space-y-5">
+                                    <div className="flex items-start justify-between gap-4">
+                                        <div className="min-w-0">
+                                            <h3 className="flex flex-wrap items-center gap-2 font-semibold text-ink">
+                                                {currentTrack.voice.replace('-PlayAI', '')}
+                                                <span className="rounded-full border border-border px-2 py-0.5 text-xs font-normal text-muted">
+                                                    {new Date(currentTrack.timestamp).toLocaleTimeString()}
                                                 </span>
-                                                <span className="text-xs text-muted-foreground">
-                                                    {new Date(track.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                                                </span>
-                                            </div>
-                                            <p className="text-xs text-muted-foreground truncate opacity-70">
-                                                {track.text}
+                                            </h3>
+                                            <p className="mt-1 max-w-md truncate text-sm text-muted">
+                                                {currentTrack.text}
                                             </p>
                                         </div>
-
                                         <button
-                                            onClick={(e) => handleDelete(e, track.id)}
-                                            className="p-2 rounded-lg opacity-0 group-hover:opacity-100 hover:bg-red-500/10 hover:text-red-500 text-muted-foreground transition-all"
-                                            title="Delete"
+                                            onClick={() => handleDownload(currentTrack)}
+                                            className="shrink-0 rounded-lg p-2 text-muted transition-colors hover:bg-surface2 hover:text-ink"
+                                            title="Download MP3"
+                                            aria-label="Download MP3"
                                         >
-                                            <Trash2 className="w-4 h-4" />
+                                            <Download className="h-4 w-4" />
                                         </button>
                                     </div>
-                                ))
+
+                                    <div ref={waveformRef} className="w-full" />
+
+                                    <div className="flex items-center justify-center gap-8">
+                                        <button
+                                            onClick={toggleSpeed}
+                                            className="w-12 rounded-lg border border-border py-1.5 font-mono text-xs font-semibold text-muted transition-colors hover:bg-surface2 hover:text-ink"
+                                            title="Playback speed"
+                                        >
+                                            {playbackSpeed}x
+                                        </button>
+
+                                        <button
+                                            onClick={togglePlayPause}
+                                            className="flex h-12 w-12 items-center justify-center rounded-full bg-teal text-teal-contrast transition-colors duration-150 hover:bg-teal-dim"
+                                            aria-label={isPlaying ? 'Pause' : 'Play'}
+                                        >
+                                            {isPlaying ? (
+                                                <Pause className="h-5 w-5 fill-current" />
+                                            ) : (
+                                                <Play className="ml-0.5 h-5 w-5 fill-current" />
+                                            )}
+                                        </button>
+
+                                        <div className="w-12" />
+                                    </div>
+                                </div>
+                            ) : (
+                                <div className="flex h-[220px] flex-col items-center justify-center gap-3 text-faint">
+                                    <div className="flex h-14 w-14 items-center justify-center rounded-full bg-surface2">
+                                        <Volume2 className="h-6 w-6" />
+                                    </div>
+                                    <p className="text-sm font-medium">Generate speech to hear it here</p>
+                                </div>
                             )}
+                        </div>
+
+                        {/* History playlist */}
+                        <div className="flex min-h-[200px] flex-1 flex-col overflow-hidden rounded-2xl border border-border bg-surface">
+                            <div className="shrink-0 border-b border-border px-4 py-3">
+                                <h3 className="text-sm font-semibold text-ink">Recent generations</h3>
+                            </div>
+                            <div className="min-h-0 flex-1 space-y-0.5 overflow-y-auto p-2">
+                                {history.length === 0 ? (
+                                    <div className="flex flex-col items-center justify-center gap-2 py-10 text-faint">
+                                        <History className="h-5 w-5" />
+                                        <p className="text-sm">Nothing saved yet</p>
+                                    </div>
+                                ) : (
+                                    history.map((track) => (
+                                        <div
+                                            key={track.id}
+                                            onClick={() => setCurrentTrack(track)}
+                                            className={cn(
+                                                "group flex cursor-pointer items-center gap-3 rounded-xl p-2.5 transition-colors duration-150",
+                                                currentTrack?.id === track.id
+                                                    ? "bg-teal-soft"
+                                                    : "hover:bg-surface2"
+                                            )}
+                                        >
+                                            <div className={cn(
+                                                "flex h-9 w-9 shrink-0 items-center justify-center rounded-lg transition-colors",
+                                                currentTrack?.id === track.id ? "bg-teal text-teal-contrast" : "bg-surface2 text-faint"
+                                            )}>
+                                                {currentTrack?.id === track.id && isPlaying ? (
+                                                    <div className="flex h-3 items-end gap-0.5">
+                                                        <div className="dot-wave h-2 w-1 bg-current [animation-delay:-0.2s]" />
+                                                        <div className="dot-wave h-3 w-1 bg-current [animation-delay:-0.1s]" />
+                                                        <div className="dot-wave h-1.5 w-1 bg-current" />
+                                                    </div>
+                                                ) : (
+                                                    <Play className="ml-0.5 h-4 w-4 fill-current" />
+                                                )}
+                                            </div>
+                                            <div className="min-w-0 flex-1">
+                                                <div className="flex items-center justify-between gap-2">
+                                                    <span className={cn(
+                                                        "truncate text-sm font-medium",
+                                                        currentTrack?.id === track.id ? "text-teal" : "text-ink"
+                                                    )}>
+                                                        {track.voice.replace('-PlayAI', '')}
+                                                    </span>
+                                                    <span className="shrink-0 text-xs text-faint">
+                                                        {new Date(track.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                                                    </span>
+                                                </div>
+                                                <p className="truncate text-xs text-muted">{track.text}</p>
+                                            </div>
+                                            <button
+                                                onClick={(e) => handleDelete(e, track.id)}
+                                                className="rounded-lg p-1.5 text-faint opacity-0 transition-all duration-150 hover:bg-danger-soft hover:text-danger focus-visible:opacity-100 group-hover:opacity-100"
+                                                title="Delete"
+                                                aria-label="Delete generation"
+                                            >
+                                                <Trash2 className="h-4 w-4" />
+                                            </button>
+                                        </div>
+                                    ))
+                                )}
+                            </div>
                         </div>
                     </div>
                 </div>

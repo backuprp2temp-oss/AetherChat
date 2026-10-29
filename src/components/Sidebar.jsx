@@ -1,9 +1,22 @@
-import React, { useState, useEffect } from 'react';
-import { Settings, Plus, MessageSquare, X, Trash2, FileAudio, Edit2, Check, Mic } from 'lucide-react';
+import React, { useState } from 'react';
+import {
+    Settings, Plus, MessageSquare, X, Trash2, FileAudio, Pencil, Check,
+    Mic, Sun, Moon, Monitor, ShieldCheck,
+} from 'lucide-react';
 import { cn } from '../lib/utils';
 import { motion, AnimatePresence } from 'framer-motion';
 
-export function Sidebar({ isOpen, onClose, onNewChat, onOpenSettings, sessions = [], currentSessionId, onSelectSession, onDeleteSession, onRenameSession, currentView, onViewChange }) {
+const VIEW_ITEMS = [
+    { id: 'chat', label: 'Chat', icon: MessageSquare },
+    { id: 'transcription', label: 'Transcription', icon: FileAudio },
+    { id: 'tts', label: 'Speech', icon: Mic },
+];
+
+const THEME_CYCLE = ['system', 'light', 'dark'];
+const THEME_ICON = { system: Monitor, light: Sun, dark: Moon };
+const THEME_LABEL = { system: 'System theme', light: 'Light theme', dark: 'Dark theme' };
+
+export function Sidebar({ isOpen, onClose, onNewChat, onOpenSettings, sessions = [], currentSessionId, onSelectSession, onDeleteSession, onRenameSession, currentView, onViewChange, theme, setTheme }) {
     const [editingId, setEditingId] = useState(null);
     const [editTitle, setEditTitle] = useState('');
 
@@ -34,190 +47,190 @@ export function Sidebar({ isOpen, onClose, onNewChat, onOpenSettings, sessions =
         }
     };
 
-    // Close sidebar on mobile when selecting a session
-    const handleSelectSession = (id) => {
-        onSelectSession(id);
-        if (window.innerWidth < 1024) {
-            onClose();
-        }
+    // Close the drawer on small screens after picking a destination
+    const closeIfMobile = () => {
+        if (window.innerWidth < 1024) onClose();
     };
+
+    const nextTheme = THEME_CYCLE[(THEME_CYCLE.indexOf(theme) + 1) % THEME_CYCLE.length];
+    const ThemeIcon = THEME_ICON[theme] || Monitor;
+
+    const navItem = (item) => (
+        <button
+            key={item.id}
+            onClick={() => { onViewChange(item.id); closeIfMobile(); }}
+            aria-current={currentView === item.id ? 'page' : undefined}
+            className={cn(
+                'flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm transition-colors duration-150',
+                currentView === item.id
+                    ? 'bg-teal-soft font-semibold text-teal'
+                    : 'font-medium text-muted hover:bg-surface2 hover:text-ink'
+            )}
+        >
+            <item.icon className="h-4 w-4 shrink-0" />
+            {item.label}
+        </button>
+    );
 
     return (
         <>
-            {/* Mobile Backdrop */}
+            {/* Mobile backdrop */}
             <AnimatePresence>
                 {isOpen && (
                     <motion.div
                         initial={{ opacity: 0 }}
                         animate={{ opacity: 1 }}
                         exit={{ opacity: 0 }}
+                        transition={{ duration: 0.15 }}
                         onClick={onClose}
-                        className="fixed inset-0 bg-black/60 backdrop-blur-sm z-40 lg:hidden"
+                        className="fixed inset-0 z-40 bg-ink/40 lg:hidden"
+                        aria-hidden="true"
                     />
                 )}
             </AnimatePresence>
 
-            <AnimatePresence mode="wait">
-                {isOpen && (
-                    <motion.div
-                        initial={{ x: -300, opacity: 0 }}
-                        animate={{ x: 0, opacity: 1 }}
-                        exit={{ x: -300, opacity: 0 }}
-                        transition={{ type: "spring", stiffness: 300, damping: 30 }}
-                        className="fixed inset-y-0 left-0 w-72 glass z-50 flex flex-col border-r border-white/5"
-                    >
-                        <div className="p-4 border-b border-white/5 flex items-center justify-between">
-                            <h2 className="text-xl font-bold bg-gradient-to-r from-primary to-purple-400 bg-clip-text text-transparent px-2">
-                                Groq AI
-                            </h2>
-                            <button
-                                onClick={onClose}
-                                className="lg:hidden p-2 hover:bg-white/5 rounded-lg transition-colors text-muted-foreground hover:text-foreground"
-                            >
-                                <X className="w-5 h-5" />
-                            </button>
+            <aside
+                className={cn(
+                    'fixed inset-y-0 left-0 z-50 flex w-72 flex-col border-r border-border bg-surface transition-transform duration-200 ease-out lg:static lg:z-auto lg:shrink-0 lg:transition-[width]',
+                    isOpen ? 'translate-x-0' : '-translate-x-full lg:w-0 lg:overflow-hidden lg:border-r-0 lg:translate-x-0'
+                )}
+                aria-label="Sidebar"
+            >
+                <div className={cn('flex h-full w-72 flex-col', !isOpen && 'lg:invisible')}>
+                    {/* Brand */}
+                    <div className="flex items-center justify-between px-4 pb-2 pt-4">
+                        <div className="flex items-center gap-2.5">
+                            <svg viewBox="0 0 32 32" className="h-7 w-7" aria-hidden="true">
+                                <rect width="32" height="32" rx="8" className="fill-teal" />
+                                <path d="M10 22.5L16 9.5l6 13M12.4 17.5h7.2" stroke="rgb(var(--tealcontrast))" strokeWidth="2.4" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+                            </svg>
+                            <span className="text-[17px] font-bold tracking-tight text-ink">AetherChat</span>
                         </div>
+                        <button
+                            onClick={onClose}
+                            className="rounded-lg p-2 text-muted transition-colors hover:bg-surface2 hover:text-ink lg:hidden"
+                            aria-label="Close sidebar"
+                        >
+                            <X className="h-[18px] w-[18px]" />
+                        </button>
+                    </div>
 
-                        <div className="p-4 space-y-2">
-                            <div className="flex gap-2 p-1 bg-white/5 rounded-xl">
-                                <button
-                                    onClick={() => {
-                                        onViewChange('chat');
-                                        if (window.innerWidth < 1024) onClose();
-                                    }}
+                    {/* New chat */}
+                    <div className="px-3 pt-2">
+                        <button
+                            onClick={() => { onNewChat(); closeIfMobile(); }}
+                            className="flex w-full items-center gap-2.5 rounded-xl border border-border bg-bg px-3.5 py-2.5 text-sm font-semibold text-ink transition-colors duration-150 hover:border-borderstrong hover:bg-surface2"
+                        >
+                            <Plus className="h-4 w-4 text-teal" />
+                            New chat
+                        </button>
+                    </div>
+
+                    {/* Views */}
+                    <nav className="space-y-0.5 px-3 pt-4" aria-label="Views">
+                        {VIEW_ITEMS.map(navItem)}
+                    </nav>
+
+                    {/* Recents */}
+                    <div className="mt-5 min-h-0 flex-1 overflow-y-auto px-3 pb-2">
+                        <div className="px-2 pb-1.5 text-xs font-semibold text-faint">Recent</div>
+                        <div className="space-y-0.5">
+                            {sessions.map((session) => (
+                                <div
+                                    key={session.id}
                                     className={cn(
-                                        "flex-1 flex items-center justify-center gap-2 py-2 rounded-lg text-sm font-medium transition-all",
-                                        currentView === 'chat' ? "bg-primary text-white shadow-lg" : "text-muted-foreground hover:text-foreground hover:bg-white/5"
+                                        'group relative rounded-lg transition-colors duration-150',
+                                        currentSessionId === session.id && currentView === 'chat'
+                                            ? 'bg-surface2'
+                                            : 'hover:bg-surface2/70'
                                     )}
                                 >
-                                    <MessageSquare className="w-4 h-4" />
-                                    Chat
-                                </button>
-                                <button
-                                    onClick={() => {
-                                        onViewChange('transcription');
-                                        if (window.innerWidth < 1024) onClose();
-                                    }}
-                                    className={cn(
-                                        "flex-1 flex items-center justify-center gap-2 py-2 rounded-lg text-sm font-medium transition-all",
-                                        currentView === 'transcription' ? "bg-primary text-white shadow-lg" : "text-muted-foreground hover:text-foreground hover:bg-white/5"
-                                    )}
-                                >
-                                    <FileAudio className="w-4 h-4" />
-                                    Audio
-                                </button>
-                                <button
-                                    onClick={() => {
-                                        onViewChange('tts');
-                                        if (window.innerWidth < 1024) onClose();
-                                    }}
-                                    className={cn(
-                                        "flex-1 flex items-center justify-center gap-2 py-2 rounded-lg text-sm font-medium transition-all",
-                                        currentView === 'tts' ? "bg-primary text-white shadow-lg" : "text-muted-foreground hover:text-foreground hover:bg-white/5"
-                                    )}
-                                >
-                                    <Mic className="w-4 h-4" />
-                                    Speech
-                                </button>
-                            </div>
-
-                            <button
-                                onClick={() => {
-                                    onNewChat();
-                                    if (window.innerWidth < 1024) onClose();
-                                }}
-                                className="group flex items-center gap-3 w-full px-4 py-3 bg-primary/10 hover:bg-primary/20 border border-primary/20 hover:border-primary/40 rounded-xl transition-all duration-300 text-primary"
-                            >
-                                <Plus className="w-5 h-5 group-hover:rotate-90 transition-transform duration-300" />
-                                <span className="font-medium">New Chat</span>
-                            </button>
-                        </div>
-
-                        <div className="flex-1 overflow-y-auto p-4 pt-0 custom-scrollbar">
-                            <div className="text-xs font-bold text-muted-foreground mb-4 px-2 uppercase tracking-wider">
-                                Recent Chats
-                            </div>
-                            <div className="space-y-1">
-                                {sessions.map((session) => (
-                                    <div
-                                        key={session.id}
-                                        className={cn(
-                                            "relative group rounded-xl transition-all duration-300",
-                                            currentSessionId === session.id && currentView === 'chat'
-                                                ? "bg-white/10 text-foreground shadow-lg"
-                                                : "text-muted-foreground hover:text-foreground hover:bg-white/5"
-                                        )}
-                                    >
-                                        {editingId === session.id ? (
-                                            <div className="flex items-center gap-2 px-2 py-2">
-                                                <input
-                                                    type="text"
-                                                    value={editTitle}
-                                                    onChange={(e) => setEditTitle(e.target.value)}
-                                                    onKeyDown={handleKeyDown}
-                                                    autoFocus
-                                                    className="flex-1 bg-black/20 border border-white/10 rounded px-2 py-1 text-sm focus:outline-none focus:border-primary/50"
-                                                    onClick={(e) => e.stopPropagation()}
-                                                />
-                                                <button onClick={saveTitle} className="p-1 hover:text-green-400"><Check className="w-3 h-3" /></button>
-                                                <button onClick={cancelEditing} className="p-1 hover:text-red-400"><X className="w-3 h-3" /></button>
-                                            </div>
-                                        ) : (
-                                            <button
-                                                onClick={() => handleSelectSession(session.id)}
-                                                className="flex items-center gap-3 w-full px-4 py-3 text-sm text-left pr-16"
-                                            >
-                                                <MessageSquare className={cn(
-                                                    "w-4 h-4 transition-opacity shrink-0",
-                                                    currentSessionId === session.id && currentView === 'chat' ? "opacity-100 text-primary" : "opacity-50 group-hover:opacity-100"
-                                                )} />
-                                                <span className="truncate">{session.title || 'New Chat'}</span>
+                                    {editingId === session.id ? (
+                                        <div className="flex items-center gap-1.5 px-2 py-1.5">
+                                            <input
+                                                type="text"
+                                                value={editTitle}
+                                                onChange={(e) => setEditTitle(e.target.value)}
+                                                onKeyDown={handleKeyDown}
+                                                autoFocus
+                                                className="min-w-0 flex-1 rounded-md border border-border bg-bg px-2 py-1 text-sm text-ink focus:border-teal focus:outline-none"
+                                                onClick={(e) => e.stopPropagation()}
+                                            />
+                                            <button onClick={saveTitle} className="rounded-md p-1.5 text-muted transition-colors hover:text-teal" aria-label="Save title">
+                                                <Check className="h-3.5 w-3.5" />
                                             </button>
-                                        )}
-
-                                        {!editingId && (
-                                            <div className="absolute right-2 top-1/2 -translate-y-1/2 flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                                            <button onClick={cancelEditing} className="rounded-md p-1.5 text-muted transition-colors hover:text-danger" aria-label="Cancel editing">
+                                                <X className="h-3.5 w-3.5" />
+                                            </button>
+                                        </div>
+                                    ) : (
+                                        <>
+                                            <button
+                                                onClick={() => { onSelectSession(session.id); closeIfMobile(); }}
+                                                className={cn(
+                                                    'block w-full truncate rounded-lg px-3 py-2 pr-14 text-left text-sm transition-colors',
+                                                    currentSessionId === session.id && currentView === 'chat'
+                                                        ? 'font-medium text-ink'
+                                                        : 'text-muted hover:text-ink'
+                                                )}
+                                                title={session.title || 'New Chat'}
+                                            >
+                                                {session.title || 'New Chat'}
+                                            </button>
+                                            <div className="absolute right-1.5 top-1/2 flex -translate-y-1/2 items-center gap-0.5 opacity-0 transition-opacity duration-150 focus-within:opacity-100 group-hover:opacity-100">
                                                 <button
                                                     onClick={(e) => startEditing(e, session)}
-                                                    className="p-1.5 rounded-lg hover:bg-white/10 text-muted-foreground hover:text-foreground"
-                                                    title="Edit Title"
+                                                    className="rounded-md p-1.5 text-faint transition-colors hover:bg-bg hover:text-ink"
+                                                    aria-label="Rename chat"
                                                 >
-                                                    <Edit2 className="w-3.5 h-3.5" />
+                                                    <Pencil className="h-3.5 w-3.5" />
                                                 </button>
                                                 <button
                                                     onClick={(e) => onDeleteSession(e, session.id)}
-                                                    className="p-1.5 rounded-lg hover:bg-red-500/20 text-muted-foreground hover:text-red-500"
-                                                    title="Delete Chat"
+                                                    className="rounded-md p-1.5 text-faint transition-colors hover:bg-danger-soft hover:text-danger"
+                                                    aria-label="Delete chat"
                                                 >
-                                                    <Trash2 className="w-3.5 h-3.5" />
+                                                    <Trash2 className="h-3.5 w-3.5" />
                                                 </button>
                                             </div>
-                                        )}
-                                    </div>
-                                ))}
-                                {sessions.length === 0 && (
-                                    <div className="text-center py-8 text-muted-foreground/50 text-sm">
-                                        No recent chats
-                                    </div>
-                                )}
-                            </div>
+                                        </>
+                                    )}
+                                </div>
+                            ))}
+                            {sessions.length === 0 && (
+                                <div className="px-3 py-6 text-center text-sm text-faint">
+                                    No conversations yet
+                                </div>
+                            )}
                         </div>
+                    </div>
 
-                        <div className="p-4 border-t border-white/5">
+                    {/* Footer */}
+                    <div className="border-t border-border p-3">
+                        <div className="space-y-0.5">
                             <button
-                                onClick={() => {
-                                    onOpenSettings();
-                                    if (window.innerWidth < 1024) onClose();
-                                }}
-                                className="flex items-center gap-3 w-full px-4 py-3 text-sm text-muted-foreground hover:text-foreground hover:bg-white/5 rounded-xl transition-all duration-300 group"
+                                onClick={() => { onOpenSettings(); closeIfMobile(); }}
+                                className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-muted transition-colors duration-150 hover:bg-surface2 hover:text-ink"
                             >
-                                <Settings className="w-5 h-5 group-hover:text-primary transition-colors" />
-                                <span className="font-medium">Settings</span>
+                                <Settings className="h-4 w-4 shrink-0" />
+                                Settings
+                            </button>
+                            <button
+                                onClick={() => setTheme(nextTheme)}
+                                className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-muted transition-colors duration-150 hover:bg-surface2 hover:text-ink"
+                                title={THEME_LABEL[nextTheme]}
+                            >
+                                <ThemeIcon className="h-4 w-4 shrink-0" />
+                                {THEME_LABEL[theme]}
                             </button>
                         </div>
-                    </motion.div>
-                )}
-            </AnimatePresence>
+                        <div className="mt-2 flex items-center gap-1.5 px-3 text-[11px] text-faint">
+                            <ShieldCheck className="h-3.5 w-3.5 shrink-0" />
+                            Key and chats stay in this browser
+                        </div>
+                    </div>
+                </div>
+            </aside>
         </>
     );
 }

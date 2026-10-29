@@ -70,13 +70,14 @@ export function VoiceInput({ apiKey, onTranscribe, disabled }) {
             onClick={isRecording ? stopRecording : startRecording}
             disabled={disabled || isTranscribing}
             className={cn(
-                "p-2 rounded-xl transition-all duration-300 flex items-center justify-center",
+                "mb-0.5 flex h-9 w-9 shrink-0 items-center justify-center self-center rounded-full transition-colors duration-150",
                 isRecording
-                    ? "bg-red-500/10 text-red-500 hover:bg-red-500/20 animate-pulse"
-                    : "text-muted-foreground hover:text-primary hover:bg-primary/10",
-                disabled && "opacity-50 cursor-not-allowed"
+                    ? "bg-danger-soft text-danger"
+                    : "text-faint hover:bg-teal-soft hover:text-teal",
+                disabled && "cursor-not-allowed opacity-50"
             )}
-            title={isRecording ? "Stop Recording" : "Start Voice Input"}
+            title={isRecording ? "Stop recording" : "Start voice input"}
+            aria-label={isRecording ? "Stop recording" : "Start voice input"}
         >
             {isTranscribing ? (
                 <Loader2 className="w-5 h-5 animate-spin" />
