@@ -16,6 +16,7 @@ import {
   mergeModels,
   pickTitleModel,
   resolveModelForMode,
+  parseTermsAcceptanceError,
 } from './lib/models';
 import {
   STORAGE_KEYS,
@@ -378,7 +379,17 @@ function App() {
         toast.info('Generation stopped');
       } else {
         console.error('Error calling Groq API:', error);
-        toast.error(`Error: ${error.message}`);
+        const termsInfo = parseTermsAcceptanceError(error.message, modelToUse);
+        if (termsInfo) {
+          toast.error(termsInfo.message, {
+            action: {
+              label: 'Accept terms',
+              onClick: () => window.open(termsInfo.url, '_blank', 'noopener,noreferrer'),
+            },
+          });
+        } else {
+          toast.error(`Error: ${error.message}`);
+        }
         if (!accumulatedContent && !accumulatedReasoning) {
           updateSessionMessages(sessionId, conversationMessages);
         }

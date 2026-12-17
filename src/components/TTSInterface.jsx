@@ -1,10 +1,10 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { Play, Pause, Download, Loader2, Volume2, Trash2, User, History } from 'lucide-react';
+import { Play, Pause, Download, Loader2, Volume2, Trash2, User, History, ExternalLink, AlertCircle, X } from 'lucide-react';
 import { cn } from '../lib/utils';
 import { toast } from 'sonner';
 import WaveSurfer from 'wavesurfer.js';
 import { saveTrack, getAllTracks, deleteTrack } from '../lib/audioStorage';
-import { getTtsConfig, modelName, DEFAULT_TTS_MODEL } from '../lib/models';
+import { getTtsConfig, modelName, DEFAULT_TTS_MODEL, parseTermsAcceptanceError } from '../lib/models';
 
 export function TTSInterface({ apiKey, model = DEFAULT_TTS_MODEL, resolvedTheme, onMissingApiKey }) {
     const ttsConfig = getTtsConfig(model);
@@ -13,6 +13,7 @@ export function TTSInterface({ apiKey, model = DEFAULT_TTS_MODEL, resolvedTheme,
     const [text, setText] = useState('');
     const [voice, setVoice] = useState(voices[0]);
     const [isLoading, setIsLoading] = useState(false);
+    const [termsNotice, setTermsNotice] = useState(null);
 
     // History State: [{ id, text, voice, format, url, timestamp }]
     const [history, setHistory] = useState([]);
@@ -47,6 +48,10 @@ export function TTSInterface({ apiKey, model = DEFAULT_TTS_MODEL, resolvedTheme,
             setVoice(voices[0]);
         }
     }, [model, voices, voice]);
+
+    const activeTermsNotice = termsNotice && termsNotice.modelId === (model || DEFAULT_TTS_MODEL)
+        ? termsNotice
+        : null;
 
     // Load history from IndexedDB on mount (without auto-playing)
     useEffect(() => {
@@ -146,6 +151,7 @@ export function TTSInterface({ apiKey, model = DEFAULT_TTS_MODEL, resolvedTheme,
         }
 
         setIsLoading(true);
+        setTermsNotice(null);
 
         try {
             const response = await fetch('https://api.groq.com/openai/v1/audio/speech', {
@@ -189,7 +195,18 @@ export function TTSInterface({ apiKey, model = DEFAULT_TTS_MODEL, resolvedTheme,
             setText('');
         } catch (error) {
             console.error('Error generating speech:', error);
-            toast.error(`Error: ${error.message}`);
+            const termsInfo = parseTermsAcceptanceError(error.message, model || DEFAULT_TTS_MODEL);
+            if (termsInfo) {
+                setTermsNotice(termsInfo);
+                toast.error(termsInfo.message, {
+                    action: {
+                        label: 'Accept terms',
+                        onClick: () => window.open(termsInfo.url, '_blank', 'noopener,noreferrer'),
+                    },
+                });
+            } else {
+                toast.error(`Error: ${error.message}`);
+            }
         } finally {
             setIsLoading(false);
         }
@@ -347,6 +364,32 @@ export function TTSInterface({ apiKey, model = DEFAULT_TTS_MODEL, resolvedTheme,
                                 </>
                             )}
                         </button>
+
+                        {activeTermsNotice && (
+                            <div className="flex items-start gap-2.5 rounded-xl border border-danger/35 bg-danger-soft p-3 text-xs text-ink">
+                                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-danger" />
+                                <div className="min-w-0 flex-1 space-y-1.5">
+                                    <p className="font-medium text-danger">{activeTermsNotice.message}</p>
+                                    <a
+                                        href={activeTermsNotice.url}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        className="inline-flex items-center gap-1 font-semibold text-teal hover:underline"
+                                    >
+                                        Accept terms in Groq Console
+                                        <ExternalLink className="h-3 w-3" />
+                                    </a>
+                                </div>
+                                <button
+                                    type="button"
+                                    onClick={() => setTermsNotice(null)}
+                                    aria-label="Dismiss notice"
+                                    className="rounded p-0.5 text-muted hover:text-ink"
+                                >
+                                    <X className="h-3.5 w-3.5" />
+                                </button>
+                            </div>
+                        )}
                     </div>
 
                     {/* Right column: player & history */}

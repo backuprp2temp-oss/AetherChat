@@ -9,6 +9,7 @@ import {
     getTtsConfig,
     pickTitleModel,
     resolveModelForMode,
+    parseTermsAcceptanceError,
     ORPHEUS_VOICES_EN,
     ORPHEUS_VOICES_AR,
     PLAYAI_VOICES_EN,
@@ -105,5 +106,12 @@ describe('models helpers', () => {
             responseFormat: 'mp3',
             maxChars: 1000,
         });
+    });
+
+    it('extracts Groq terms-acceptance URL from error messages', () => {
+        const msg = 'The model `canopylabs/orpheus-v1-english` requires terms acceptance. Please have the org admin accept the terms at https://console.groq.com/playground?model=canopylabs%2Forpheus-v1-english';
+        const parsed = parseTermsAcceptanceError(msg, 'canopylabs/orpheus-v1-english');
+        expect(parsed?.url).toBe('https://console.groq.com/playground?model=canopylabs%2Forpheus-v1-english');
+        expect(parseTermsAcceptanceError('Rate limit reached', 'openai/gpt-oss-120b')).toBeNull();
     });
 });

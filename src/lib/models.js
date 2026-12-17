@@ -170,3 +170,15 @@ export function pickTitleModel(currentModel, catalog = models) {
     const anyChat = catalog.find(m => isChatSelectable(m.id) && !isGuardModel(m.id));
     return anyChat?.id || DEFAULT_CHAT_MODEL;
 }
+
+export function parseTermsAcceptanceError(errorMessage = '', modelId = '') {
+    if (!/terms acceptance/i.test(errorMessage)) return null;
+    const urlMatch = errorMessage.match(/https:\/\/console\.groq\.com\/[^\s"'`)]+/i);
+    const url = urlMatch?.[0]
+        || (modelId ? `https://console.groq.com/playground?model=${encodeURIComponent(modelId)}` : 'https://console.groq.com/playground');
+    return {
+        modelId,
+        url,
+        message: 'This model requires one-time terms acceptance in your Groq Console organization before use.',
+    };
+}
