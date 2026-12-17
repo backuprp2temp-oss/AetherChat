@@ -8,16 +8,47 @@ import { modelName } from '../lib/models';
 import { toast } from 'sonner';
 import { saveTranscription, getAllTranscriptions, deleteTranscription } from '../lib/transcriptionStorage';
 
-export function TranscriptionInterface({ apiKey, model }) {
+const MAX_FILE_SIZE_BYTES = 25 * 1024 * 1024;
+const AUDIO_EXT_RE = /\.(mp3|mp4|mpeg|mpga|m4a|wav|webm|ogg|flac|aac|mov|mkv)$/i;
+
+const LANGUAGES = [
+    { code: '', label: 'Auto-detect' },
+    { code: 'en', label: 'English' },
+    { code: 'es', label: 'Spanish' },
+    { code: 'fr', label: 'French' },
+    { code: 'de', label: 'German' },
+    { code: 'ar', label: 'Arabic' },
+    { code: 'zh', label: 'Chinese' },
+    { code: 'ja', label: 'Japanese' },
+    { code: 'ko', label: 'Korean' },
+    { code: 'hi', label: 'Hindi' },
+    { code: 'pt', label: 'Portuguese' },
+    { code: 'ru', label: 'Russian' },
+    { code: 'ur', label: 'Urdu' },
+];
+
+function formatSrtTimestamp(seconds = 0) {
+    const msTotal = Math.max(0, Math.round(seconds * 1000));
+    const hrs = Math.floor(msTotal / 3600000);
+    const mins = Math.floor((msTotal % 3600000) / 60000);
+    const secs = Math.floor((msTotal % 60000) / 1000);
+    const ms = msTotal % 1000;
+    return `${String(hrs).padStart(2, '0')}:${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')},${String(ms).padStart(3, '0')}`;
+}
+
+export function TranscriptionInterface({ apiKey, model, onMissingApiKey }) {
     const [isRecording, setIsRecording] = useState(false);
     const [transcription, setTranscription] = useState(null);
     const [isTranscribing, setIsTranscribing] = useState(false);
     const [dragActive, setDragActive] = useState(false);
     const [audioFile, setAudioFile] = useState(null);
+    const [historyPreviewName, setHistoryPreviewName] = useState(null);
+    const [language, setLanguage] = useState('');
     const [copied, setCopied] = useState(false);
     const [stream, setStream] = useState(null);
     const [history, setHistory] = useState([]);
     const mediaRecorderRef = useRef(null);
+    const streamRef = useRef(null);
     const chunksRef = useRef([]);
 
     // Load history on mount
@@ -34,12 +65,25 @@ export function TranscriptionInterface({ apiKey, model }) {
         loadHistory();
     }, []);
 
+    // Cleanup active mic stream on unmount
+    useEffect(() => {
+        return () => {
+            if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
+                mediaRecorderRef.current.stop();
+            }
+            if (streamRef.current) {
+                streamRef.current.getTracks().forEach(track => track.stop());
+                streamRef.current = null;
+            }
+        };
+    }, []);
+
     const handleDrag = (e) => {
         e.preventDefault();
         e.stopPropagation();
-        if (e.type === "dragenter" || e.type === "dragover") {
+        if (e.type === 'dragenter' || e.type === 'dragover') {
             setDragActive(true);
-        } else if (e.type === "dragleave") {
+        } else if (e.type === 'dragleave') {
             setDragActive(false);
         }
     };
@@ -58,20 +102,28 @@ export function TranscriptionInterface({ apiKey, model }) {
         if (e.target.files && e.target.files[0]) {
             handleFile(e.target.files[0]);
         }
+        e.target.value = '';
     };
 
     const handleFile = (file) => {
-        if (file.type.startsWith('audio/') || file.type.startsWith('video/')) {
-            setAudioFile(file);
-            setTranscription(null);
-        } else {
+        const validType = file.type.startsWith('audio/') || file.type.startsWith('video/') || AUDIO_EXT_RE.test(file.name);
+        if (!validType) {
             toast.error('Please upload an audio or video file.');
+            return;
         }
+        if (file.size > MAX_FILE_SIZE_BYTES) {
+            toast.error('File exceeds Groq’s 25 MB upload limit.');
+            return;
+        }
+        setAudioFile(file);
+        setHistoryPreviewName(null);
+        setTranscription(null);
     };
 
     const startRecording = async () => {
         try {
             const mediaStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+            streamRef.current = mediaStream;
             setStream(mediaStream);
             mediaRecorderRef.current = new MediaRecorder(mediaStream);
             chunksRef.current = [];
@@ -86,7 +138,10 @@ export function TranscriptionInterface({ apiKey, model }) {
                 const blob = new Blob(chunksRef.current, { type: 'audio/webm' });
                 const file = new File([blob], 'recording.webm', { type: 'audio/webm' });
                 setAudioFile(file);
+                setHistoryPreviewName(null);
+                setTranscription(null);
                 mediaStream.getTracks().forEach(track => track.stop());
+                streamRef.current = null;
                 setStream(null);
             };
 
@@ -105,41 +160,47 @@ export function TranscriptionInterface({ apiKey, model }) {
         }
     };
 
+    const canTranscribe = audioFile instanceof Blob;
+
     const handleTranscribe = async () => {
-        if (!audioFile || !apiKey) {
-            if (!apiKey) toast.error('API Key is required');
+        if (!canTranscribe) return;
+        if (!apiKey) {
+            toast.error('API Key is required');
+            onMissingApiKey?.();
             return;
         }
 
         setIsTranscribing(true);
         try {
             const groq = new Groq({ apiKey, dangerouslyAllowBrowser: true });
-
-            const response = await groq.audio.transcriptions.create({
+            const payload = {
                 file: audioFile,
                 model: model || 'whisper-large-v3',
                 response_format: 'verbose_json',
-                language: 'en',
                 temperature: 0.0,
-            });
+            };
+            if (language) {
+                payload.language = language;
+            }
 
-            setTranscription(response);
+            const response = await groq.audio.transcriptions.create(payload);
 
-            // Save to history
+            const id = Date.now();
+            setTranscription({ ...response, id });
+
             const newHistoryItem = {
-                id: Date.now(),
+                id,
                 text: response.text,
                 segments: response.segments,
                 fileName: audioFile.name,
                 timestamp: new Date(),
                 model: model || 'whisper-large-v3',
-                duration: response.duration
+                duration: response.duration,
             };
 
             await saveTranscription(newHistoryItem);
             setHistory(prev => [newHistoryItem, ...prev]);
             toast.success('Transcription complete and saved');
-
         } catch (error) {
             console.error('Error transcribing audio:', error);
             toast.error(`Error: ${error.message}`);
@@ -157,23 +218,34 @@ export function TranscriptionInterface({ apiKey, model }) {
         toast.success('Copied to clipboard');
     };
 
-    const handleDownloadTranscript = () => {
+    const handleDownloadTranscript = (format = 'txt') => {
         if (!transcription) return;
-        const text = transcription.text || '';
-        const blob = new Blob([text], { type: 'text/plain' });
+        let content = transcription.text || '';
+        let ext = 'txt';
+        let mime = 'text/plain';
+
+        if (format === 'srt' && Array.isArray(transcription.segments) && transcription.segments.length > 0) {
+            content = transcription.segments
+                .map((seg, i) => `${i + 1}\n${formatSrtTimestamp(seg.start)} --> ${formatSrtTimestamp(seg.end)}\n${(seg.text || '').trim()}\n`)
+                .join('\n');
+            ext = 'srt';
+        }
+
+        const blob = new Blob([content], { type: mime });
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
         a.href = url;
-        a.download = `transcript-${Date.now()}.txt`;
+        a.download = `transcript-${Date.now()}.${ext}`;
         document.body.appendChild(a);
         a.click();
         document.body.removeChild(a);
         URL.revokeObjectURL(url);
-        toast.success('Transcript downloaded');
+        toast.success(`Transcript downloaded (.${ext})`);
     };
 
     const clearAll = () => {
         setAudioFile(null);
+        setHistoryPreviewName(null);
         setTranscription(null);
     };
 
@@ -184,6 +256,7 @@ export function TranscriptionInterface({ apiKey, model }) {
             setHistory(prev => prev.filter(item => item.id !== id));
             if (transcription?.id === id) {
                 setTranscription(null);
+                setHistoryPreviewName(null);
             }
             toast.success('Deleted from history');
         } catch (error) {
@@ -194,19 +267,23 @@ export function TranscriptionInterface({ apiKey, model }) {
 
     const loadFromHistory = (item) => {
         setTranscription({
+            id: item.id,
             text: item.text,
             segments: item.segments,
-            duration: item.duration
+            duration: item.duration,
         });
-        setAudioFile({ name: item.fileName, size: 0 }); // Mock file object for display
+        setAudioFile(null);
+        setHistoryPreviewName(item.fileName);
     };
 
     const formatTime = (seconds) => {
-        if (!seconds) return '0:00';
+        if (seconds === undefined || seconds === null) return '0:00';
         const mins = Math.floor(seconds / 60);
         const secs = Math.floor(seconds % 60);
         return `${mins}:${secs.toString().padStart(2, '0')}`;
     };
+
+    const displayName = audioFile?.name || historyPreviewName;
 
     return (
         <div className="h-full overflow-y-auto">
@@ -230,9 +307,9 @@ export function TranscriptionInterface({ apiKey, model }) {
                     <div className="flex min-h-0 flex-col gap-5 lg:col-span-5">
                         <div
                             className={cn(
-                                "relative flex min-h-[220px] flex-1 flex-col items-center justify-center overflow-hidden rounded-2xl border-2 border-dashed p-8 transition-colors duration-150",
-                                dragActive ? "border-teal bg-teal-soft/60" : "border-borderstrong bg-surface hover:bg-surface2/60",
-                                audioFile && !isRecording && "border-teal/60 bg-teal-soft/40"
+                                'relative flex min-h-[200px] flex-1 flex-col items-center justify-center overflow-hidden rounded-2xl border-2 border-dashed p-8 transition-colors duration-150',
+                                dragActive ? 'border-teal bg-teal-soft/60' : 'border-borderstrong bg-surface hover:bg-surface2/60',
+                                displayName && !isRecording && 'border-teal/60 bg-teal-soft/40'
                             )}
                             onDragEnter={handleDrag}
                             onDragLeave={handleDrag}
@@ -265,7 +342,7 @@ export function TranscriptionInterface({ apiKey, model }) {
                                             Recording…
                                         </p>
                                     </motion.div>
-                                ) : audioFile ? (
+                                ) : displayName ? (
                                     <motion.div
                                         key="file"
                                         initial={{ opacity: 0 }}
@@ -278,17 +355,20 @@ export function TranscriptionInterface({ apiKey, model }) {
                                             <FileAudio className="h-5 w-5" />
                                         </div>
                                         <div>
-                                            <p className="max-w-[240px] truncate font-semibold text-ink">{audioFile.name}</p>
-                                            {audioFile.size > 0 && (
+                                            <p className="max-w-[240px] truncate font-semibold text-ink">{displayName}</p>
+                                            {audioFile?.size > 0 ? (
                                                 <p className="text-sm text-muted">{(audioFile.size / (1024 * 1024)).toFixed(2)} MB</p>
+                                            ) : (
+                                                <p className="text-xs text-muted">Loaded from history</p>
                                             )}
                                         </div>
                                         <button
-                                            onClick={() => setAudioFile(null)}
+                                            type="button"
+                                            onClick={clearAll}
                                             className="flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-muted transition-colors hover:bg-danger-soft hover:text-danger"
                                         >
                                             <Trash2 className="h-3.5 w-3.5" />
-                                            Remove file
+                                            {audioFile ? 'Remove file' : 'Clear preview'}
                                         </button>
                                     </motion.div>
                                 ) : (
@@ -304,9 +384,9 @@ export function TranscriptionInterface({ apiKey, model }) {
                                             <Upload className="h-5 w-5" />
                                         </div>
                                         <div>
-                                            <p className="font-semibold text-ink">Drag & drop audio</p>
+                                            <p className="font-semibold text-ink">Drag &amp; drop audio</p>
                                             <p className="text-sm text-muted">
-                                                or <label htmlFor="file-upload" className="cursor-pointer font-semibold text-teal hover:underline">browse files</label>
+                                                or <label htmlFor="file-upload" className="cursor-pointer font-semibold text-teal hover:underline">browse files</label> (max 25 MB)
                                             </p>
                                         </div>
                                     </motion.div>
@@ -321,13 +401,28 @@ export function TranscriptionInterface({ apiKey, model }) {
                         </div>
 
                         <div className="flex shrink-0 flex-col gap-3">
+                            <div className="flex items-center gap-2">
+                                <label htmlFor="transcribe-lang" className="text-xs font-semibold text-muted">Language</label>
+                                <select
+                                    id="transcribe-lang"
+                                    value={language}
+                                    onChange={(e) => setLanguage(e.target.value)}
+                                    className="min-w-0 flex-1 rounded-xl border border-border bg-surface px-3 py-2 text-xs font-medium text-ink focus:border-teal focus:outline-none"
+                                >
+                                    {LANGUAGES.map(l => (
+                                        <option key={l.code || 'auto'} value={l.code}>{l.label}</option>
+                                    ))}
+                                </select>
+                            </div>
+
                             <button
+                                type="button"
                                 onClick={isRecording ? stopRecording : startRecording}
                                 className={cn(
-                                    "flex w-full items-center justify-center gap-2 rounded-xl border px-4 py-3 text-sm font-semibold transition-colors duration-150",
+                                    'flex w-full items-center justify-center gap-2 rounded-xl border px-4 py-3 text-sm font-semibold transition-colors duration-150',
                                     isRecording
-                                        ? "border-danger/40 bg-danger-soft text-danger hover:bg-danger-soft/70"
-                                        : "border-border bg-surface text-ink hover:bg-surface2"
+                                        ? 'border-danger/40 bg-danger-soft text-danger hover:bg-danger-soft/70'
+                                        : 'border-border bg-surface text-ink hover:bg-surface2'
                                 )}
                             >
                                 {isRecording ? <Square className="h-4 w-4 fill-current" /> : <Mic className="h-4 w-4" />}
@@ -335,8 +430,9 @@ export function TranscriptionInterface({ apiKey, model }) {
                             </button>
 
                             <button
+                                type="button"
                                 onClick={handleTranscribe}
-                                disabled={!audioFile || isTranscribing}
+                                disabled={!canTranscribe || isTranscribing}
                                 className="flex w-full items-center justify-center gap-2 rounded-xl bg-teal px-4 py-3 text-sm font-semibold text-teal-contrast transition-colors duration-150 hover:bg-teal-dim disabled:cursor-not-allowed disabled:bg-surface2 disabled:text-faint"
                             >
                                 {isTranscribing ? (
@@ -354,7 +450,7 @@ export function TranscriptionInterface({ apiKey, model }) {
                         </div>
 
                         {/* History */}
-                        <div className="flex min-h-[220px] flex-1 flex-col overflow-hidden rounded-2xl border border-border bg-surface">
+                        <div className="flex min-h-[200px] flex-1 flex-col overflow-hidden rounded-2xl border border-border bg-surface">
                             <div className="shrink-0 border-b border-border px-4 py-3">
                                 <h3 className="text-sm font-semibold text-ink">Recent transcriptions</h3>
                             </div>
@@ -384,6 +480,7 @@ export function TranscriptionInterface({ apiKey, model }) {
                                                 <p className="truncate text-xs text-muted">{item.text}</p>
                                             </div>
                                             <button
+                                                type="button"
                                                 onClick={(e) => handleDeleteHistory(e, item.id)}
                                                 className="rounded-lg p-1.5 text-faint opacity-0 transition-all duration-150 hover:bg-danger-soft hover:text-danger focus-visible:opacity-100 group-hover:opacity-100"
                                                 title="Delete"
@@ -403,9 +500,21 @@ export function TranscriptionInterface({ apiKey, model }) {
                         <div className="mb-3 flex shrink-0 items-center justify-between">
                             <h3 className="text-sm font-semibold text-ink">Transcript</h3>
                             {transcription && (
-                                <div className="flex gap-1">
+                                <div className="flex items-center gap-1">
+                                    {Array.isArray(transcription.segments) && transcription.segments.length > 0 && (
+                                        <button
+                                            type="button"
+                                            onClick={() => handleDownloadTranscript('srt')}
+                                            className="rounded-lg px-2 py-1.5 font-mono text-[11px] font-semibold text-muted transition-colors hover:bg-surface2 hover:text-ink"
+                                            title="Download SRT subtitles"
+                                            aria-label="Download SRT subtitles"
+                                        >
+                                            .srt
+                                        </button>
+                                    )}
                                     <button
-                                        onClick={handleDownloadTranscript}
+                                        type="button"
+                                        onClick={() => handleDownloadTranscript('txt')}
                                         className="rounded-lg p-2 text-muted transition-colors hover:bg-surface2 hover:text-ink"
                                         title="Download transcript"
                                         aria-label="Download transcript"
@@ -413,6 +522,7 @@ export function TranscriptionInterface({ apiKey, model }) {
                                         <Download className="h-4 w-4" />
                                     </button>
                                     <button
+                                        type="button"
                                         onClick={copyToClipboard}
                                         className="rounded-lg p-2 text-muted transition-colors hover:bg-surface2 hover:text-ink"
                                         title="Copy to clipboard"
@@ -421,6 +531,7 @@ export function TranscriptionInterface({ apiKey, model }) {
                                         {copied ? <Check className="h-4 w-4 text-teal" /> : <Copy className="h-4 w-4" />}
                                     </button>
                                     <button
+                                        type="button"
                                         onClick={clearAll}
                                         className="rounded-lg p-2 text-muted transition-colors hover:bg-surface2 hover:text-ink"
                                         title="Clear output"

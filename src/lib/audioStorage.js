@@ -103,3 +103,20 @@ export const deleteTrack = async (id) => {
         throw error;
     }
 };
+
+export const clearAllTracks = async () => {
+    try {
+        const db = await initDB();
+        return new Promise((resolve, reject) => {
+            const transaction = db.transaction([STORE_NAME], 'readwrite');
+            const store = transaction.objectStore(STORE_NAME);
+            const request = store.clear();
+
+            request.onsuccess = () => resolve();
+            request.onerror = () => reject(request.error);
+        });
+    } catch (error) {
+        console.error('Error clearing tracks:', error);
+        throw error;
+    }
+};

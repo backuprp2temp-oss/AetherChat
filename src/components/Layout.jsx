@@ -2,9 +2,27 @@ import React, { useEffect, useState } from 'react';
 import { Sidebar } from './Sidebar';
 import { ModelSelector } from './ModelSelector';
 import { PanelLeft, Menu } from 'lucide-react';
-import { modelName } from '../lib/models';
 
-export function Layout({ children, currentModel, onSelectModel, onNewChat, onOpenSettings, sessions, currentSessionId, onSelectSession, onDeleteSession, onRenameSession, currentView, onViewChange, theme, setTheme }) {
+export function Layout({
+    children,
+    currentModel,
+    onSelectModel,
+    availableModels,
+    onRefreshModels,
+    isRefreshingModels,
+    onNewChat,
+    onOpenSettings,
+    sessions,
+    currentSessionId,
+    onSelectSession,
+    onDeleteSession,
+    onRenameSession,
+    currentView,
+    onViewChange,
+    theme,
+    setTheme,
+    searchInputRef,
+}) {
     const [sidebarOpen, setSidebarOpen] = useState(true);
     const [isModelSelectorOpen, setIsModelSelectorOpen] = useState(false);
 
@@ -17,11 +35,15 @@ export function Layout({ children, currentModel, onSelectModel, onNewChat, onOpe
         return () => mq.removeEventListener('change', apply);
     }, []);
 
+    // Open sidebar automatically when search shortcut focuses the search input
+    const ensureSidebarOpen = () => setSidebarOpen(true);
+
     return (
         <div className="flex h-screen overflow-hidden bg-bg text-ink">
             <Sidebar
                 isOpen={sidebarOpen}
                 onClose={() => setSidebarOpen(false)}
+                onOpen={ensureSidebarOpen}
                 onNewChat={onNewChat}
                 onOpenSettings={onOpenSettings}
                 sessions={sessions}
@@ -33,32 +55,32 @@ export function Layout({ children, currentModel, onSelectModel, onNewChat, onOpe
                 onViewChange={onViewChange}
                 theme={theme}
                 setTheme={setTheme}
+                searchInputRef={searchInputRef}
             />
 
             <div className="flex min-w-0 flex-1 flex-col">
                 {/* Top bar */}
                 <header className="sticky top-0 z-30 flex h-14 shrink-0 items-center justify-between gap-3 border-b border-border bg-bg/85 px-3 backdrop-blur-md lg:px-5">
-                    <div className="flex items-center gap-2.5">
+                    <div className="flex min-w-0 flex-1 items-center gap-2.5">
                         <button
+                            type="button"
                             onClick={() => setSidebarOpen(!sidebarOpen)}
-                            className="rounded-lg p-2 text-muted transition-colors hover:bg-surface2 hover:text-ink"
+                            className="shrink-0 rounded-lg p-2 text-muted transition-colors hover:bg-surface2 hover:text-ink"
                             aria-label={sidebarOpen ? 'Close sidebar' : 'Open sidebar'}
                         >
                             {sidebarOpen ? <PanelLeft className="h-[18px] w-[18px]" /> : <Menu className="h-[18px] w-[18px]" />}
                         </button>
-                        <div className="hidden w-64 sm:block">
+                        <div className="w-52 max-w-[calc(100%-3rem)] sm:w-64">
                             <ModelSelector
                                 currentModel={currentModel}
                                 onSelectModel={onSelectModel}
                                 isOpen={isModelSelectorOpen}
                                 setIsOpen={setIsModelSelectorOpen}
                                 mode={currentView === 'transcription' ? 'transcribe' : currentView === 'tts' ? 'tts' : 'chat'}
+                                availableModels={availableModels}
+                                onRefreshModels={onRefreshModels}
+                                isRefreshingModels={isRefreshingModels}
                             />
-                        </div>
-                        <div className="sm:hidden">
-                            <span className="text-sm font-semibold text-muted">
-                                {modelName(currentModel)}
-                            </span>
                         </div>
                     </div>
                 </header>

@@ -1,59 +1,45 @@
-# AI Chat Interface (Groq API)
+# AetherChat
 
-A high-performance, feature-rich AI chat interface built with **React 19**, **Vite**, and the **Groq SDK**. This application provides a seamless experience for interacting with various LLMs, featuring real-time transcription and a polished UI.
+A fast, zero-infrastructure, bring-your-own-key AI client for the **Groq API**, built with **React 19**, **Vite**, **Tailwind CSS**, and **Framer Motion**. Your API key, conversations, transcriptions, and generated speech stay entirely in your browser.
 
-## 🚀 Features
+## Features
 
-* **Advanced Chat Interface**: Supports markdown rendering, syntax highlighting for code blocks (Mac-style terminal UI), and starter prompt cards.
-* **Voice Capabilities**: Integrated voice-to-text transcription using Groq's `whisper-large-v3` model.
-* **Session Management**: Local storage persistence for chat history, allowing users to create, rename, and delete multiple sessions.
-* **Message Tools**: Ability to edit previous messages, regenerate assistant responses, and copy content to the clipboard.
-* **Multi-Model Support**: Easily switch between supported Groq models (e.g., Kimi, Whisper, PlayAI).
-* **Export Options**: Download full chat histories as text files.
-* **Responsive UI**: A modern, dark-themed interface built with Tailwind CSS and Framer Motion for smooth transitions.
+* **Streaming Chat Interface**: Real-time token streaming with abort/stop support, collapsible `<think>` reasoning blocks, GitHub-Flavored Markdown (tables, task lists, strikethrough), syntax-highlighted code blocks, and starter prompts.
+* **Live Model Discovery & Per-Chat Models**: Automatically fetches available models from Groq with capability badges (`Reasoning`, `Agentic`, `Guard`) and remembers each conversation's selected model.
+* **Voice Input & Transcription**: Record from your microphone or upload audio/video files (up to 25 MB) for transcription with `whisper-large-v3` / `whisper-large-v3-turbo`, auto language detection or explicit language selection, timestamped segments, `.txt` / `.srt` export, and IndexedDB history.
+* **Text-to-Speech (Speech Studio)**: Generate lifelike speech with Groq Orpheus (`canopylabs/orpheus-v1-english`, `canopylabs/orpheus-arabic-saudi`) and legacy PlayAI voices, complete with WaveSurfer waveform playback, speed control, and IndexedDB history.
+* **Session & Data Portability**: Searchable session sidebar, inline message editing, response regeneration, configurable temperature and context window, per-chat system prompt overrides, `.md` / `.txt` / `.json` chat export, and full workspace JSON backup/import.
+* **Light, Dark & System Themes**: Warm-paper light mode and low-glare dark mode with automatic system preference syncing.
 
-## 🛠️ Tech Stack
+## Tech Stack
 
-* **Frontend**: React 19, Vite.
-* **Styling**: Tailwind CSS, Lucide React (icons), Framer Motion (animations).
-* **AI Integration**: Groq SDK.
-* **Utilities**: `react-markdown` (rendering), `prism` (syntax highlighting), `sonner` (toasts), `uuid` (session IDs).
+* **Frontend**: React 19, Vite, Tailwind CSS, Lucide React, Framer Motion
+* **AI & Media**: `groq-sdk`, `wavesurfer.js`
+* **Markdown & Utilities**: `react-markdown`, `remark-gfm`, `react-syntax-highlighter`, `sonner`, `uuid`
+* **Testing**: Vitest, Testing Library
 
-## 📦 Getting Started
+## Getting Started
 
 ### Prerequisites
 
-* Node.js (latest LTS recommended)
+* Node.js (LTS recommended)
 * A [Groq API Key](https://console.groq.com/)
 
 ### Installation
 
-1. Clone the repository.
-2. Install dependencies:
 ```bash
 npm install
-
-```
-
-
-3. Start the development server:
-```bash
 npm run dev
-
 ```
 
+### Scripts
 
+* `npm run dev` — Start the Vite development server
+* `npm run build` — Build the static production bundle into `dist/`
+* `npm run lint` — Run ESLint across the project
+* `npm test` — Run unit and component tests with Vitest
 
-## ⚙️ Configuration
+## Configuration & Privacy
 
-Upon first launch, the application will prompt you to enter your **Groq API Key** via a secure modal.
-
-* Keys are stored locally in your browser's `localStorage` and are never sent to a backend server.
-* You can also configure a global **System Prompt** in the settings modal to customize AI behavior.
-
-## 📝 Usage
-
-* **New Chat**: Click "New Chat" in the sidebar to start a fresh conversation.
-* **Voice Input**: Click the microphone icon in the input bar to record and transcribe audio directly into the message field.
-* **Edit/Regenerate**: Hover over messages to see options for editing your prompts or regenerating AI responses.
-* **Views**: Toggle between **Chat**, **Transcription**, and **TTS** (Text-to-Speech) modes via the main layout.
+* Upon first launch, enter your **Groq API Key** in Settings. Keys are stored in `localStorage` and sent only to Groq.
+* Use **Settings → Model & Data** to adjust temperature and context window size, export/import workspace backups (API key excluded), or clear all local data.

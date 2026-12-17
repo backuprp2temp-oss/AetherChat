@@ -4,41 +4,58 @@ import { cn } from '../lib/utils';
 import { toast } from 'sonner';
 import WaveSurfer from 'wavesurfer.js';
 import { saveTrack, getAllTracks, deleteTrack } from '../lib/audioStorage';
-import { modelName } from '../lib/models';
+import { getTtsConfig, modelName, DEFAULT_TTS_MODEL } from '../lib/models';
 
-const PLAYAI_VOICES = [
-    "Angelo-PlayAI", "Aaliyah-PlayAI", "Adelaide-PlayAI", "Arista-PlayAI", "Atlas-PlayAI",
-    "Basil-PlayAI", "Briggs-PlayAI", "Calum-PlayAI", "Celeste-PlayAI", "Cheyenne-PlayAI",
-    "Chip-PlayAI", "Cillian-PlayAI", "Deedee-PlayAI", "Eleanor-PlayAI", "Fritz-PlayAI",
-    "Gail-PlayAI", "Indigo-PlayAI", "Jennifer-PlayAI", "Judy-PlayAI", "Mamaw-PlayAI",
-    "Mason-PlayAI", "Mikail-PlayAI", "Mitch-PlayAI", "Nia-PlayAI", "Quinn-PlayAI",
-    "Ruby-PlayAI", "Thunder-PlayAI"
-];
+export function TTSInterface({ apiKey, model = DEFAULT_TTS_MODEL, resolvedTheme, onMissingApiKey }) {
+    const ttsConfig = getTtsConfig(model);
+    const { voices, responseFormat, maxChars } = ttsConfig;
 
-const MAX_CHARS = 1000;
-
-export function TTSInterface({ apiKey, model }) {
     const [text, setText] = useState('');
-    const [voice, setVoice] = useState(PLAYAI_VOICES[0]);
+    const [voice, setVoice] = useState(voices[0]);
     const [isLoading, setIsLoading] = useState(false);
 
-    // History State: [{ id, text, voice, url, timestamp, duration }]
+    // History State: [{ id, text, voice, format, url, timestamp }]
     const [history, setHistory] = useState([]);
     const [currentTrack, setCurrentTrack] = useState(null);
 
     // WaveSurfer State
     const waveformRef = useRef(null);
     const wavesurfer = useRef(null);
+    const shouldAutoPlayRef = useRef(false);
+    const historyRef = useRef([]);
     const [isPlaying, setIsPlaying] = useState(false);
     const [playbackSpeed, setPlaybackSpeed] = useState(1);
 
-    // Load history from IndexedDB on mount
+    useEffect(() => {
+        historyRef.current = history;
+    }, [history]);
+
+    // Revoke Blob URLs when unmounting
+    useEffect(() => {
+        return () => {
+            historyRef.current.forEach((track) => {
+                if (track?.url?.startsWith('blob:')) {
+                    URL.revokeObjectURL(track.url);
+                }
+            });
+        };
+    }, []);
+
+    // Keep selected voice valid for the active TTS model
+    useEffect(() => {
+        if (!voices.includes(voice)) {
+            setVoice(voices[0]);
+        }
+    }, [model, voices, voice]);
+
+    // Load history from IndexedDB on mount (without auto-playing)
     useEffect(() => {
         const loadHistory = async () => {
             try {
                 const tracks = await getAllTracks();
                 setHistory(tracks);
                 if (tracks.length > 0) {
+                    shouldAutoPlayRef.current = false;
                     setCurrentTrack(tracks[0]);
                 }
             } catch (error) {
@@ -49,60 +66,82 @@ export function TTSInterface({ apiKey, model }) {
         loadHistory();
     }, []);
 
-    // Initialize WaveSurfer and handle track changes
+    // Initialize WaveSurfer on track change
     useEffect(() => {
-        if (currentTrack && waveformRef.current) {
-            if (wavesurfer.current) {
-                wavesurfer.current.destroy();
-            }
+        if (!currentTrack || !waveformRef.current) return;
 
-            const isDark = document.documentElement.classList.contains('dark');
-
-            wavesurfer.current = WaveSurfer.create({
-                container: waveformRef.current,
-                waveColor: isDark ? 'rgba(231, 236, 236, 0.28)' : 'rgba(19, 52, 60, 0.28)',
-                progressColor: isDark ? '#4FBFC3' : '#1B7580',
-                cursorColor: isDark ? '#4FBFC3' : '#1B7580',
-                barWidth: 2,
-                barGap: 3,
-                height: 96,
-                responsive: true,
-                normalize: true,
-                backend: 'WebAudio',
-            });
-
-            wavesurfer.current.on('finish', () => setIsPlaying(false));
-            wavesurfer.current.on('play', () => setIsPlaying(true));
-            wavesurfer.current.on('pause', () => setIsPlaying(false));
-
-            wavesurfer.current.load(currentTrack.url);
-
-            const onReady = () => {
-                wavesurfer.current.play();
-            };
-            wavesurfer.current.once('ready', onReady);
-
-            return () => {
-                if (wavesurfer.current) {
-                    wavesurfer.current.un('ready', onReady);
-                    wavesurfer.current.destroy();
-                    wavesurfer.current = null;
-                }
-            };
+        if (wavesurfer.current) {
+            wavesurfer.current.destroy();
         }
+
+        const isDark = resolvedTheme
+            ? resolvedTheme === 'dark'
+            : document.documentElement.classList.contains('dark');
+
+        const ws = WaveSurfer.create({
+            container: waveformRef.current,
+            waveColor: isDark ? 'rgba(231, 236, 236, 0.28)' : 'rgba(19, 52, 60, 0.28)',
+            progressColor: isDark ? '#4FBFC3' : '#1B7580',
+            cursorColor: isDark ? '#4FBFC3' : '#1B7580',
+            barWidth: 2,
+            barGap: 3,
+            height: 96,
+            responsive: true,
+            normalize: true,
+            backend: 'WebAudio',
+        });
+        wavesurfer.current = ws;
+
+        ws.on('finish', () => setIsPlaying(false));
+        ws.on('play', () => setIsPlaying(true));
+        ws.on('pause', () => setIsPlaying(false));
+
+        const onReady = () => {
+            ws.setPlaybackRate(playbackSpeed);
+            if (shouldAutoPlayRef.current) {
+                shouldAutoPlayRef.current = false;
+                ws.play();
+            }
+        };
+        ws.once('ready', onReady);
+        ws.load(currentTrack.url);
+
+        return () => {
+            ws.un('ready', onReady);
+            ws.destroy();
+            if (wavesurfer.current === ws) {
+                wavesurfer.current = null;
+            }
+        };
+        // Intentionally re-init only when track changes; theme updates are applied below
+        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [currentTrack]);
+
+    // Update WaveSurfer palette on theme toggle without restarting playback
+    useEffect(() => {
+        if (!wavesurfer.current) return;
+        const isDark = resolvedTheme
+            ? resolvedTheme === 'dark'
+            : document.documentElement.classList.contains('dark');
+        wavesurfer.current.setOptions({
+            waveColor: isDark ? 'rgba(231, 236, 236, 0.28)' : 'rgba(19, 52, 60, 0.28)',
+            progressColor: isDark ? '#4FBFC3' : '#1B7580',
+            cursorColor: isDark ? '#4FBFC3' : '#1B7580',
+        });
+    }, [resolvedTheme]);
 
     const handleGenerate = async () => {
         if (!text.trim()) {
             toast.error('Please enter some text');
             return;
         }
-        if (text.length > MAX_CHARS) {
-            toast.error(`Text exceeds ${MAX_CHARS} characters`);
+        if (text.length > maxChars) {
+            toast.error(`Text exceeds ${maxChars} characters for ${modelName(model)}`);
             return;
         }
         if (!apiKey) {
             toast.error('API Key is required');
+            onMissingApiKey?.();
             return;
         }
 
@@ -116,10 +155,10 @@ export function TTSInterface({ apiKey, model }) {
                     'Content-Type': 'application/json',
                 },
                 body: JSON.stringify({
-                    model: model || 'playai-tts',
+                    model: model || DEFAULT_TTS_MODEL,
                     input: text,
-                    voice: voice,
-                    response_format: 'mp3'
+                    voice,
+                    response_format: responseFormat,
                 }),
             });
 
@@ -133,20 +172,21 @@ export function TTSInterface({ apiKey, model }) {
 
             const newTrack = {
                 id: Date.now(),
-                text: text,
-                voice: voice,
-                url: url,
+                text,
+                voice,
+                format: responseFormat,
+                model: model || DEFAULT_TTS_MODEL,
+                url,
                 timestamp: new Date(),
             };
 
-            // Save to IndexedDB
             await saveTrack(newTrack);
 
+            shouldAutoPlayRef.current = true;
             setHistory(prev => [newTrack, ...prev]);
             setCurrentTrack(newTrack);
             toast.success('Audio generated successfully');
-            setText(''); // Optional: clear text after generation
-
+            setText('');
         } catch (error) {
             console.error('Error generating speech:', error);
             toast.error(`Error: ${error.message}`);
@@ -171,11 +211,17 @@ export function TTSInterface({ apiKey, model }) {
         }
     };
 
+    const handleSelectTrack = (track) => {
+        shouldAutoPlayRef.current = true;
+        setCurrentTrack(track);
+    };
+
     const handleDownload = (track) => {
         if (!track?.url) return;
+        const ext = track.format || 'mp3';
         const a = document.createElement('a');
         a.href = track.url;
-        a.download = `aetherchat-speech-${track.id}.mp3`;
+        a.download = `aetherchat-speech-${track.id}.${ext}`;
         document.body.appendChild(a);
         a.click();
         document.body.removeChild(a);
@@ -186,7 +232,7 @@ export function TTSInterface({ apiKey, model }) {
         try {
             await deleteTrack(id);
             const track = history.find(t => t.id === id);
-            if (track) {
+            if (track?.url?.startsWith('blob:')) {
                 URL.revokeObjectURL(track.url);
             }
             setHistory(prev => prev.filter(t => t.id !== id));
@@ -202,6 +248,8 @@ export function TTSInterface({ apiKey, model }) {
         }
     };
 
+    const formatVoiceLabel = (v) => v.replace('-PlayAI', '');
+
     return (
         <div className="h-full overflow-y-auto">
             <div className="mx-auto flex h-full max-w-6xl flex-col gap-6 p-4 lg:p-8">
@@ -210,7 +258,7 @@ export function TTSInterface({ apiKey, model }) {
                     <div>
                         <h1 className="text-[22px] font-bold tracking-tight text-ink">Speech</h1>
                         <p className="mt-0.5 text-sm text-muted">
-                            Lifelike text-to-speech with {modelName(model || 'playai-tts')}.
+                            Lifelike text-to-speech with {modelName(model || DEFAULT_TTS_MODEL)}.
                         </p>
                     </div>
                     <div className="hidden items-center gap-1.5 rounded-full border border-border bg-surface px-3 py-1.5 text-xs font-medium text-muted md:flex">
@@ -230,10 +278,10 @@ export function TTSInterface({ apiKey, model }) {
                                     id="voice"
                                     value={voice}
                                     onChange={(e) => setVoice(e.target.value)}
-                                    className="w-full cursor-pointer appearance-none rounded-xl border border-border bg-surface py-2.5 pl-10 pr-9 text-sm text-ink focus:border-teal focus:outline-none focus:ring-2 focus:ring-teal/25"
+                                    className="w-full cursor-pointer appearance-none rounded-xl border border-border bg-surface py-2.5 pl-10 pr-9 text-sm capitalize text-ink focus:border-teal focus:outline-none focus:ring-2 focus:ring-teal/25"
                                 >
-                                    {PLAYAI_VOICES.map(v => (
-                                        <option key={v} value={v}>{v.replace('-PlayAI', '')}</option>
+                                    {voices.map(v => (
+                                        <option key={v} value={v}>{formatVoiceLabel(v)}</option>
                                     ))}
                                 </select>
                                 <svg className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-faint" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
@@ -244,10 +292,10 @@ export function TTSInterface({ apiKey, model }) {
                             <div className="flex items-center justify-between">
                                 <label htmlFor="script" className="text-sm font-semibold text-ink">Script</label>
                                 <span className={cn(
-                                    "font-mono text-xs",
-                                    text.length > MAX_CHARS ? "font-bold text-danger" : "text-faint"
+                                    'font-mono text-xs',
+                                    text.length > maxChars ? 'font-bold text-danger' : 'text-faint'
                                 )}>
-                                    {text.length} / {MAX_CHARS}
+                                    {text.length} / {maxChars}
                                 </span>
                             </div>
                             <div className="relative min-h-0 flex-1">
@@ -255,16 +303,21 @@ export function TTSInterface({ apiKey, model }) {
                                     id="script"
                                     value={text}
                                     onChange={(e) => setText(e.target.value)}
-                                    placeholder="Type or paste the text you want spoken…"
+                                    placeholder={
+                                        (model || '').includes('orpheus-v1-english')
+                                            ? 'Type text to speak (supports cues like [cheerful] or [whisper])…'
+                                            : 'Type or paste the text you want spoken…'
+                                    }
                                     className={cn(
-                                        "h-full w-full resize-none rounded-2xl border bg-surface p-4 text-[15px] leading-relaxed text-ink placeholder:text-faint focus:outline-none focus:ring-2 focus:ring-teal/25",
-                                        text.length > MAX_CHARS
-                                            ? "border-danger focus:border-danger"
-                                            : "border-border focus:border-teal"
+                                        'h-full w-full resize-none rounded-2xl border bg-surface p-4 text-[15px] leading-relaxed text-ink placeholder:text-faint focus:outline-none focus:ring-2 focus:ring-teal/25',
+                                        text.length > maxChars
+                                            ? 'border-danger focus:border-danger'
+                                            : 'border-border focus:border-teal'
                                     )}
                                 />
                                 {text && (
                                     <button
+                                        type="button"
                                         onClick={() => setText('')}
                                         className="absolute right-3 top-3 rounded-lg p-1.5 text-faint transition-colors hover:bg-surface2 hover:text-ink"
                                         title="Clear text"
@@ -277,8 +330,9 @@ export function TTSInterface({ apiKey, model }) {
                         </div>
 
                         <button
+                            type="button"
                             onClick={handleGenerate}
-                            disabled={!text.trim() || text.length > MAX_CHARS || isLoading}
+                            disabled={!text.trim() || text.length > maxChars || isLoading}
                             className="flex w-full shrink-0 items-center justify-center gap-2 rounded-xl bg-teal px-4 py-3 text-sm font-semibold text-teal-contrast transition-colors duration-150 hover:bg-teal-dim disabled:cursor-not-allowed disabled:bg-surface2 disabled:text-faint"
                         >
                             {isLoading ? (
@@ -302,8 +356,8 @@ export function TTSInterface({ apiKey, model }) {
                                 <div className="space-y-5">
                                     <div className="flex items-start justify-between gap-4">
                                         <div className="min-w-0">
-                                            <h3 className="flex flex-wrap items-center gap-2 font-semibold text-ink">
-                                                {currentTrack.voice.replace('-PlayAI', '')}
+                                            <h3 className="flex flex-wrap items-center gap-2 font-semibold capitalize text-ink">
+                                                {formatVoiceLabel(currentTrack.voice)}
                                                 <span className="rounded-full border border-border px-2 py-0.5 text-xs font-normal text-muted">
                                                     {new Date(currentTrack.timestamp).toLocaleTimeString()}
                                                 </span>
@@ -313,10 +367,11 @@ export function TTSInterface({ apiKey, model }) {
                                             </p>
                                         </div>
                                         <button
+                                            type="button"
                                             onClick={() => handleDownload(currentTrack)}
                                             className="shrink-0 rounded-lg p-2 text-muted transition-colors hover:bg-surface2 hover:text-ink"
-                                            title="Download MP3"
-                                            aria-label="Download MP3"
+                                            title={`Download ${(currentTrack.format || 'mp3').toUpperCase()}`}
+                                            aria-label={`Download ${(currentTrack.format || 'mp3').toUpperCase()}`}
                                         >
                                             <Download className="h-4 w-4" />
                                         </button>
@@ -326,6 +381,7 @@ export function TTSInterface({ apiKey, model }) {
 
                                     <div className="flex items-center justify-center gap-8">
                                         <button
+                                            type="button"
                                             onClick={toggleSpeed}
                                             className="w-12 rounded-lg border border-border py-1.5 font-mono text-xs font-semibold text-muted transition-colors hover:bg-surface2 hover:text-ink"
                                             title="Playback speed"
@@ -334,6 +390,7 @@ export function TTSInterface({ apiKey, model }) {
                                         </button>
 
                                         <button
+                                            type="button"
                                             onClick={togglePlayPause}
                                             className="flex h-12 w-12 items-center justify-center rounded-full bg-teal text-teal-contrast transition-colors duration-150 hover:bg-teal-dim"
                                             aria-label={isPlaying ? 'Pause' : 'Play'}
@@ -373,17 +430,17 @@ export function TTSInterface({ apiKey, model }) {
                                     history.map((track) => (
                                         <div
                                             key={track.id}
-                                            onClick={() => setCurrentTrack(track)}
+                                            onClick={() => handleSelectTrack(track)}
                                             className={cn(
-                                                "group flex cursor-pointer items-center gap-3 rounded-xl p-2.5 transition-colors duration-150",
+                                                'group flex cursor-pointer items-center gap-3 rounded-xl p-2.5 transition-colors duration-150',
                                                 currentTrack?.id === track.id
-                                                    ? "bg-teal-soft"
-                                                    : "hover:bg-surface2"
+                                                    ? 'bg-teal-soft'
+                                                    : 'hover:bg-surface2'
                                             )}
                                         >
                                             <div className={cn(
-                                                "flex h-9 w-9 shrink-0 items-center justify-center rounded-lg transition-colors",
-                                                currentTrack?.id === track.id ? "bg-teal text-teal-contrast" : "bg-surface2 text-faint"
+                                                'flex h-9 w-9 shrink-0 items-center justify-center rounded-lg transition-colors',
+                                                currentTrack?.id === track.id ? 'bg-teal text-teal-contrast' : 'bg-surface2 text-faint'
                                             )}>
                                                 {currentTrack?.id === track.id && isPlaying ? (
                                                     <div className="flex h-3 items-end gap-0.5">
@@ -398,10 +455,10 @@ export function TTSInterface({ apiKey, model }) {
                                             <div className="min-w-0 flex-1">
                                                 <div className="flex items-center justify-between gap-2">
                                                     <span className={cn(
-                                                        "truncate text-sm font-medium",
-                                                        currentTrack?.id === track.id ? "text-teal" : "text-ink"
+                                                        'truncate text-sm font-medium capitalize',
+                                                        currentTrack?.id === track.id ? 'text-teal' : 'text-ink'
                                                     )}>
-                                                        {track.voice.replace('-PlayAI', '')}
+                                                        {formatVoiceLabel(track.voice)}
                                                     </span>
                                                     <span className="shrink-0 text-xs text-faint">
                                                         {new Date(track.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
@@ -410,6 +467,7 @@ export function TTSInterface({ apiKey, model }) {
                                                 <p className="truncate text-xs text-muted">{track.text}</p>
                                             </div>
                                             <button
+                                                type="button"
                                                 onClick={(e) => handleDelete(e, track.id)}
                                                 className="rounded-lg p-1.5 text-faint opacity-0 transition-all duration-150 hover:bg-danger-soft hover:text-danger focus-visible:opacity-100 group-hover:opacity-100"
                                                 title="Delete"
