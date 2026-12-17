@@ -160,7 +160,17 @@ function App() {
       const groq = new Groq({ apiKey, dangerouslyAllowBrowser: true });
       const res = await groq.models.list();
       if (Array.isArray(res?.data) && res.data.length > 0) {
-        setAvailableModels(mergeModels(res.data));
+        const merged = mergeModels(res.data);
+        setAvailableModels(merged);
+        // If current chat model isn't in the live list, fall back to a live chat model
+        setCurrentModel(prev => {
+          if (!isChatSelectable(prev)) return prev;
+          const stillActive = merged.some(m => m.id === prev);
+          if (stillActive) return prev;
+          const fallback = merged.find(m => m.id === DEFAULT_CHAT_MODEL)
+            || merged.find(m => isChatSelectable(m.id));
+          return fallback?.id || DEFAULT_CHAT_MODEL;
+        });
         if (!silent) toast.success('Model list refreshed from Groq');
       }
     } catch (error) {

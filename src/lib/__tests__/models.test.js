@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import {
     classifyModel,
     isChatSelectable,
+    isDeprecatedModel,
     isGuardModel,
     mergeModels,
     modelName,
@@ -11,23 +12,30 @@ import {
     ORPHEUS_VOICES_AR,
     PLAYAI_VOICES_EN,
     PLAYAI_VOICES_AR,
+    DEFAULT_CHAT_MODEL,
     DEFAULT_TITLE_MODEL,
 } from '../models';
 
 describe('models helpers', () => {
+    it('uses an active production model as default and flags deprecated models', () => {
+        expect(isDeprecatedModel(DEFAULT_CHAT_MODEL)).toBe(false);
+        expect(isDeprecatedModel('moonshotai/kimi-k2-instruct-0905')).toBe(true);
+        expect(isChatSelectable('moonshotai/kimi-k2-instruct-0905')).toBe(false);
+    });
+
     it('classifies model categories accurately', () => {
         expect(classifyModel('whisper-large-v3')).toBe('transcribe');
         expect(classifyModel('canopylabs/orpheus-v1-english')).toBe('tts');
         expect(classifyModel('playai-tts')).toBe('tts');
         expect(classifyModel('meta-llama/llama-guard-4-12b')).toBe('guard');
         expect(classifyModel('openai/gpt-oss-safeguard-20b')).toBe('guard');
-        expect(classifyModel('qwen/qwen3-32b')).toBe('reasoning');
-        expect(classifyModel('groq/compound')).toBe('compound');
+        expect(classifyModel('qwen/qwen3.8-27b')).toBe('reasoning');
+        expect(classifyModel('openai/gpt-oss-120b')).toBe('reasoning');
         expect(classifyModel('llama-3.3-70b-versatile')).toBe('chat');
     });
 
     it('filters chat-selectable models properly', () => {
-        expect(isChatSelectable('moonshotai/kimi-k2-instruct-0905')).toBe(true);
+        expect(isChatSelectable('openai/gpt-oss-120b')).toBe(true);
         expect(isChatSelectable('whisper-large-v3-turbo')).toBe(false);
         expect(isChatSelectable('canopylabs/orpheus-arabic-saudi')).toBe(false);
         expect(isGuardModel('meta-llama/llama-guard-4-12b')).toBe(true);

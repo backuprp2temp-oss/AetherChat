@@ -1,7 +1,19 @@
-export const DEFAULT_CHAT_MODEL = 'moonshotai/kimi-k2-instruct-0905';
+export const DEFAULT_CHAT_MODEL = 'openai/gpt-oss-120b';
 export const DEFAULT_TITLE_MODEL = 'llama-3.1-8b-instant';
 export const DEFAULT_TRANSCRIBE_MODEL = 'whisper-large-v3';
 export const DEFAULT_TTS_MODEL = 'canopylabs/orpheus-v1-english';
+
+export const DEPRECATED_MODELS = new Set([
+    'moonshotai/kimi-k2-instruct-0905',
+    'qwen/qwen3-32b',
+    'qwen/qwen3.6-27b',
+    'groq/compound',
+    'groq/compound-mini',
+    'meta-llama/llama-4-maverick-17b-128e-instruct',
+    'meta-llama/llama-4-scout-17b-16e-instruct',
+    'playai-tts',
+    'playai-tts-arabic',
+]);
 
 export const PLAYAI_VOICES_EN = [
     'Angelo-PlayAI', 'Aaliyah-PlayAI', 'Adelaide-PlayAI', 'Arista-PlayAI', 'Atlas-PlayAI',
@@ -25,25 +37,22 @@ export const ORPHEUS_VOICES_AR = [
 ];
 
 export const models = [
-    { id: 'qwen/qwen3-32b', name: 'Qwen 3 32B', category: 'reasoning', contextWindow: 131072 },
-    { id: 'groq/compound', name: 'Groq Compound', category: 'compound', contextWindow: 131072 },
-    { id: 'groq/compound-mini', name: 'Groq Compound Mini', category: 'compound', contextWindow: 131072 },
-    { id: 'llama-3.1-8b-instant', name: 'Llama 3.1 8B Instant', category: 'chat', contextWindow: 131072 },
-    { id: 'llama-3.3-70b-versatile', name: 'Llama 3.3 70B Versatile', category: 'chat', contextWindow: 131072 },
-    { id: 'meta-llama/llama-4-maverick-17b-128e-instruct', name: 'Llama 4 Maverick 17B', category: 'chat', contextWindow: 131072 },
-    { id: 'meta-llama/llama-4-scout-17b-16e-instruct', name: 'Llama 4 Scout 17B', category: 'chat', contextWindow: 131072 },
-    { id: 'meta-llama/llama-guard-4-12b', name: 'Llama Guard 4 12B', category: 'guard', contextWindow: 131072 },
-    { id: 'moonshotai/kimi-k2-instruct-0905', name: 'Kimi K2 Instruct', category: 'chat', contextWindow: 262144 },
     { id: 'openai/gpt-oss-120b', name: 'GPT OSS 120B', category: 'reasoning', contextWindow: 131072 },
     { id: 'openai/gpt-oss-20b', name: 'GPT OSS 20B', category: 'reasoning', contextWindow: 131072 },
+    { id: 'llama-3.3-70b-versatile', name: 'Llama 3.3 70B Versatile', category: 'chat', contextWindow: 131072 },
+    { id: 'llama-3.1-8b-instant', name: 'Llama 3.1 8B Instant', category: 'chat', contextWindow: 131072 },
+    { id: 'qwen/qwen3.8-27b', name: 'Qwen 3.8 27B', category: 'reasoning', contextWindow: 131072 },
+    { id: 'meta-llama/llama-guard-4-12b', name: 'Llama Guard 4 12B', category: 'guard', contextWindow: 131072 },
     { id: 'openai/gpt-oss-safeguard-20b', name: 'GPT OSS Safeguard 20B', category: 'guard', contextWindow: 131072 },
     { id: 'whisper-large-v3', name: 'Whisper Large V3', category: 'transcribe', contextWindow: null },
     { id: 'whisper-large-v3-turbo', name: 'Whisper Large V3 Turbo', category: 'transcribe', contextWindow: null },
     { id: 'canopylabs/orpheus-v1-english', name: 'Orpheus English', category: 'tts', contextWindow: null },
     { id: 'canopylabs/orpheus-arabic-saudi', name: 'Orpheus Arabic', category: 'tts', contextWindow: null },
-    { id: 'playai-tts', name: 'PlayAI TTS (Legacy)', category: 'tts', contextWindow: null },
-    { id: 'playai-tts-arabic', name: 'PlayAI TTS Arabic (Legacy)', category: 'tts', contextWindow: null },
 ];
+
+export function isDeprecatedModel(id = '') {
+    return DEPRECATED_MODELS.has(id.toLowerCase());
+}
 
 export function classifyModel(id = '') {
     const lower = id.toLowerCase();
@@ -51,7 +60,7 @@ export function classifyModel(id = '') {
     if (lower.includes('tts') || lower.includes('orpheus')) return 'tts';
     if (lower.includes('guard') || lower.includes('safeguard')) return 'guard';
     if (lower.includes('compound')) return 'compound';
-    if (lower.includes('qwen3') || lower.includes('gpt-oss') || lower.includes('deepseek-r1')) return 'reasoning';
+    if (lower.includes('qwen3') || lower.includes('gpt-oss') || lower.includes('deepseek-r1') || lower.includes('qwq')) return 'reasoning';
     return 'chat';
 }
 
@@ -64,6 +73,7 @@ export function isTtsModel(id) {
 }
 
 export function isChatSelectable(id) {
+    if (!id || isDeprecatedModel(id)) return false;
     const cat = classifyModel(id);
     return cat !== 'transcribe' && cat !== 'tts';
 }
