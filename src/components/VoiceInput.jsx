@@ -3,6 +3,7 @@ import { Mic, Square, Loader2 } from 'lucide-react';
 import Groq from 'groq-sdk';
 import { toast } from 'sonner';
 import { cn } from '../lib/utils';
+import { decodeModelKey } from '../lib/models';
 
 export function VoiceInput({ apiKey, model = 'whisper-large-v3', onTranscribe, onMissingApiKey, disabled }) {
     const [isRecording, setIsRecording] = useState(false);
@@ -35,9 +36,10 @@ export function VoiceInput({ apiKey, model = 'whisper-large-v3', onTranscribe, o
             const groq = new Groq({ apiKey, dangerouslyAllowBrowser: true });
             const file = new File([audioBlob], 'audio.webm', { type: 'audio/webm' });
 
+            const { id: whisperModelId } = decodeModelKey(model);
             const transcription = await groq.audio.transcriptions.create({
                 file,
-                model: model || 'whisper-large-v3',
+                model: whisperModelId || 'whisper-large-v3',
             });
 
             if (transcription?.text) {

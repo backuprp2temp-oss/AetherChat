@@ -4,10 +4,12 @@ import { cn } from '../lib/utils';
 import { toast } from 'sonner';
 import WaveSurfer from 'wavesurfer.js';
 import { saveTrack, getAllTracks, deleteTrack } from '../lib/audioStorage';
-import { getTtsConfig, modelName, DEFAULT_TTS_MODEL, parseTermsAcceptanceError } from '../lib/models';
+import { getTtsConfig, modelName, DEFAULT_TTS_MODEL, parseTermsAcceptanceError, decodeModelKey } from '../lib/models';
 
 export function TTSInterface({ apiKey, model = DEFAULT_TTS_MODEL, resolvedTheme, onMissingApiKey }) {
-    const ttsConfig = getTtsConfig(model);
+    const { id: rawTtsModelId } = decodeModelKey(model || DEFAULT_TTS_MODEL);
+    const ttsModelId = rawTtsModelId || DEFAULT_TTS_MODEL;
+    const ttsConfig = getTtsConfig(ttsModelId);
     const { voices, responseFormat, maxChars } = ttsConfig;
 
     const [text, setText] = useState('');
@@ -49,7 +51,7 @@ export function TTSInterface({ apiKey, model = DEFAULT_TTS_MODEL, resolvedTheme,
         }
     }, [model, voices, voice]);
 
-    const activeTermsNotice = termsNotice && termsNotice.modelId === (model || DEFAULT_TTS_MODEL)
+    const activeTermsNotice = termsNotice && termsNotice.modelId === ttsModelId
         ? termsNotice
         : null;
 
@@ -161,7 +163,7 @@ export function TTSInterface({ apiKey, model = DEFAULT_TTS_MODEL, resolvedTheme,
                     'Content-Type': 'application/json',
                 },
                 body: JSON.stringify({
-                    model: model || DEFAULT_TTS_MODEL,
+                    model: ttsModelId,
                     input: text,
                     voice,
                     response_format: responseFormat,
@@ -181,7 +183,7 @@ export function TTSInterface({ apiKey, model = DEFAULT_TTS_MODEL, resolvedTheme,
                 text,
                 voice,
                 format: responseFormat,
-                model: model || DEFAULT_TTS_MODEL,
+                model: ttsModelId,
                 url,
                 timestamp: new Date(),
             };
@@ -275,7 +277,7 @@ export function TTSInterface({ apiKey, model = DEFAULT_TTS_MODEL, resolvedTheme,
                     <div>
                         <h1 className="text-[22px] font-bold tracking-tight text-ink">Speech</h1>
                         <p className="mt-0.5 text-sm text-muted">
-                            Lifelike text-to-speech with {modelName(model || DEFAULT_TTS_MODEL)}.
+                            Lifelike text-to-speech with {modelName(ttsModelId)}.
                         </p>
                     </div>
                     <div className="hidden items-center gap-1.5 rounded-full border border-border bg-surface px-3 py-1.5 text-xs font-medium text-muted md:flex">
@@ -283,6 +285,21 @@ export function TTSInterface({ apiKey, model = DEFAULT_TTS_MODEL, resolvedTheme,
                         {history.length} saved
                     </div>
                 </div>
+
+                {!apiKey && (
+                    <div className="flex shrink-0 items-center justify-between gap-3 rounded-xl border border-border bg-surface px-4 py-3 text-xs">
+                        <span className="text-muted">
+                            Speech generation uses Groq and requires a <strong className="text-ink">Groq API key</strong>.
+                        </span>
+                        <button
+                            type="button"
+                            onClick={() => onMissingApiKey?.()}
+                            className="shrink-0 rounded-lg bg-teal px-3 py-1.5 font-semibold text-teal-contrast transition-colors hover:bg-teal-dim"
+                        >
+                            Add Groq key
+                        </button>
+                    </div>
+                )}
 
                 <div className="grid min-h-0 flex-1 gap-6 lg:grid-cols-12">
                     {/* Left column: controls */}
@@ -321,7 +338,7 @@ export function TTSInterface({ apiKey, model = DEFAULT_TTS_MODEL, resolvedTheme,
                                     value={text}
                                     onChange={(e) => setText(e.target.value)}
                                     placeholder={
-                                        (model || '').includes('orpheus-v1-english')
+                                        ttsModelId.includes('orpheus-v1-english')
                                             ? 'Type text to speak (supports cues like [cheerful] or [whisper])…'
                                             : 'Type or paste the text you want spoken…'
                                     }

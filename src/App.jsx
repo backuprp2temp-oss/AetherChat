@@ -1,5 +1,4 @@
-import React, { useState, useEffect, useRef, useCallback } from 'react';
-import Groq from 'groq-sdk';
+import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { Layout } from './components/Layout';
 import { ChatInterface } from './components/ChatInterface';
 import { TranscriptionInterface } from './components/TranscriptionInterface';
@@ -8,16 +7,23 @@ import { ApiKeyModal } from './components/ApiKeyModal';
 import { v4 as uuidv4 } from 'uuid';
 import { Toaster, toast } from 'sonner';
 import {
-  models as curatedModels,
-  DEFAULT_CHAT_MODEL,
-  DEFAULT_TRANSCRIBE_MODEL,
-  DEFAULT_TTS_MODEL,
+  DEFAULT_CHAT_KEY,
+  DEFAULT_TRANSCRIBE_KEY,
+  DEFAULT_TTS_KEY,
   isChatSelectable,
   mergeModels,
+  buildCatalog,
   pickTitleModel,
   resolveModelForMode,
   parseTermsAcceptanceError,
+  decodeModelKey,
 } from './lib/models';
+import {
+  PROVIDERS,
+  fetchProviderModels,
+  streamChatCompletion as streamProviderChat,
+  createChatCompletion,
+} from './lib/aiClient';
 import {
   STORAGE_KEYS,
   DEFAULT_CONTEXT_LIMIT,
@@ -33,7 +39,7 @@ import {
 import { clearAllTracks } from './lib/audioStorage';
 import { clearAllTranscriptions } from './lib/transcriptionStorage';
 
-function makeSession(model = DEFAULT_CHAT_MODEL) {
+function makeSession(model = DEFAULT_CHAT_KEY) {
   return {
     id: uuidv4(),
     title: 'New Chat',
@@ -45,14 +51,42 @@ function makeSession(model = DEFAULT_CHAT_MODEL) {
 
 function App() {
   const [apiKey, setApiKey] = useState(() => readStorage(STORAGE_KEYS.API_KEY, ''));
-  const [isApiKeyModalOpen, setIsApiKeyModalOpen] = useState(() => !readStorage(STORAGE_KEYS.API_KEY, ''));
-  const [selectedModels, setSelectedModels] = useState(() => ({
-    chat: resolveModelForMode(readStorage(STORAGE_KEYS.CURRENT_MODEL, DEFAULT_CHAT_MODEL), 'chat', curatedModels),
-    transcription: resolveModelForMode(readStorage(STORAGE_KEYS.TRANSCRIBE_MODEL, DEFAULT_TRANSCRIBE_MODEL), 'transcription', curatedModels),
-    tts: resolveModelForMode(readStorage(STORAGE_KEYS.TTS_MODEL, DEFAULT_TTS_MODEL), 'tts', curatedModels),
-  }));
+  const [openRouterApiKey, setOpenRouterApiKey] = useState(() => readStorage(STORAGE_KEYS.OPENROUTER_API_KEY, ''));
+  const hasGroqKey = Boolean(apiKey?.trim());
+  const hasOpenRouterKey = Boolean(openRouterApiKey?.trim());
+  const hasAnyKey = hasGroqKey || hasOpenRouterKey;
+
+  const [isApiKeyModalOpen, setIsApiKeyModalOpen] = useState(() => {
+    const g = readStorage(STORAGE_KEYS.API_KEY, '').trim();
+    const o = readStorage(STORAGE_KEYS.OPENROUTER_API_KEY, '').trim();
+    return !g && !o;
+  });
+
+  const [groqLiveModels, setGroqLiveModels] = useState(null);
+  const [openRouterLiveModels, setOpenRouterLiveModels] = useState(null);
+  const [isRefreshingModels, setIsRefreshingModels] = useState(false);
+
+  const availableModels = useMemo(() => buildCatalog({
+    groqModels: groqLiveModels,
+    openrouterModels: openRouterLiveModels,
+    hasGroqKey,
+    hasOpenRouterKey,
+  }), [groqLiveModels, openRouterLiveModels, hasGroqKey, hasOpenRouterKey]);
+
+  const [selectedModels, setSelectedModels] = useState(() => {
+    const initGroq = Boolean(readStorage(STORAGE_KEYS.API_KEY, '').trim());
+    const initOr = Boolean(readStorage(STORAGE_KEYS.OPENROUTER_API_KEY, '').trim());
+    const initialCatalog = buildCatalog({ hasGroqKey: initGroq, hasOpenRouterKey: initOr });
+    return {
+      chat: resolveModelForMode(readStorage(STORAGE_KEYS.CURRENT_MODEL, DEFAULT_CHAT_KEY), 'chat', initialCatalog),
+      transcription: resolveModelForMode(readStorage(STORAGE_KEYS.TRANSCRIBE_MODEL, DEFAULT_TRANSCRIBE_KEY), 'transcription', initialCatalog),
+      tts: resolveModelForMode(readStorage(STORAGE_KEYS.TTS_MODEL, DEFAULT_TTS_KEY), 'tts', initialCatalog),
+    };
+  });
+
   const [currentView, setCurrentView] = useState('chat'); // 'chat', 'transcription', or 'tts'
   const currentModel = selectedModels[currentView];
+
   const [systemPrompt, setSystemPrompt] = useState(() => readStorage(STORAGE_KEYS.SYSTEM_PROMPT, ''));
   const [temperature, setTemperature] = useState(() => {
     const raw = parseFloat(readStorage(STORAGE_KEYS.TEMPERATURE, String(DEFAULT_TEMPERATURE)));
@@ -62,9 +96,6 @@ function App() {
     const raw = parseInt(readStorage(STORAGE_KEYS.CONTEXT_LIMIT, String(DEFAULT_CONTEXT_LIMIT)), 10);
     return Number.isFinite(raw) ? raw : DEFAULT_CONTEXT_LIMIT;
   });
-
-  const [availableModels, setAvailableModels] = useState(curatedModels);
-  const [isRefreshingModels, setIsRefreshingModels] = useState(false);
 
   // Theme: 'system' | 'light' | 'dark'
   const [theme, setTheme] = useState(() => readStorage(STORAGE_KEYS.THEME, 'system'));
@@ -78,7 +109,7 @@ function App() {
     if (Array.isArray(saved) && saved.length > 0) {
       return saved;
     }
-    return [makeSession(DEFAULT_CHAT_MODEL)];
+    return [makeSession(DEFAULT_CHAT_KEY)];
   });
 
   const [currentSessionId, setCurrentSessionId] = useState(() => {
@@ -100,6 +131,7 @@ function App() {
 
   const abortControllerRef = useRef(null);
   const searchInputRef = useRef(null);
+  const isRefreshingModelsRef = useRef(false);
 
   // Sync currentSessionId when fallback was chosen
   useEffect(() => {
@@ -122,12 +154,12 @@ function App() {
   }, [theme]);
 
   useEffect(() => {
-    if (apiKey) {
-      writeStorage(STORAGE_KEYS.API_KEY, apiKey);
-    } else {
-      writeStorage(STORAGE_KEYS.API_KEY, null);
-    }
+    writeStorage(STORAGE_KEYS.API_KEY, apiKey || null);
   }, [apiKey]);
+
+  useEffect(() => {
+    writeStorage(STORAGE_KEYS.OPENROUTER_API_KEY, openRouterApiKey || null);
+  }, [openRouterApiKey]);
 
   useEffect(() => {
     writeStorage(STORAGE_KEYS.SYSTEM_PROMPT, systemPrompt);
@@ -155,45 +187,94 @@ function App() {
     writeStorage(STORAGE_KEYS.CURRENT_SESSION_ID, activeSessionId);
   }, [activeSessionId]);
 
-  const isRefreshingModelsRef = useRef(false);
+  const getKeyForProvider = useCallback((provider) => {
+    return provider === 'openrouter' ? openRouterApiKey.trim() : apiKey.trim();
+  }, [apiKey, openRouterApiKey]);
 
   const refreshModels = useCallback(async ({ silent = false } = {}) => {
-    if (!apiKey || apiKey.startsWith('gsk_demo_') || isRefreshingModelsRef.current) return;
+    const canFetchGroq = hasGroqKey && !apiKey.startsWith('gsk_demo_');
+    const canFetchOpenRouter = hasOpenRouterKey;
+
+    if (!canFetchGroq && !canFetchOpenRouter) {
+      setGroqLiveModels(null);
+      setOpenRouterLiveModels(null);
+      return;
+    }
+    if (isRefreshingModelsRef.current) return;
+
     isRefreshingModelsRef.current = true;
     setIsRefreshingModels(true);
+
     try {
-      const groq = new Groq({ apiKey, dangerouslyAllowBrowser: true });
-      const res = await groq.models.list();
-      if (Array.isArray(res?.data) && res.data.length > 0) {
-        const merged = mergeModels(res.data);
-        setAvailableModels(merged);
-        // Reconcile selected models across Chat, Transcription, and Speech against live Groq models
-        setSelectedModels(prev => ({
-          chat: resolveModelForMode(prev.chat, 'chat', merged),
-          transcription: resolveModelForMode(prev.transcription, 'transcription', merged),
-          tts: resolveModelForMode(prev.tts, 'tts', merged),
-        }));
-        if (!silent) toast.success('Model list refreshed from Groq');
+      const [groqRes, orRes] = await Promise.allSettled([
+        canFetchGroq ? fetchProviderModels('groq', apiKey.trim()) : Promise.resolve(null),
+        canFetchOpenRouter ? fetchProviderModels('openrouter', openRouterApiKey.trim()) : Promise.resolve(null),
+      ]);
+
+      let nextGroq = groqLiveModels;
+      let nextOr = openRouterLiveModels;
+      const errors = [];
+
+      if (canFetchGroq) {
+        if (groqRes.status === 'fulfilled' && Array.isArray(groqRes.value) && groqRes.value.length > 0) {
+          nextGroq = mergeModels(groqRes.value, 'groq');
+          setGroqLiveModels(nextGroq);
+        } else if (groqRes.status === 'rejected') {
+          errors.push(`Groq: ${groqRes.reason?.message || 'failed'}`);
+        }
+      } else {
+        nextGroq = null;
+        setGroqLiveModels(null);
       }
-    } catch (error) {
+
+      if (canFetchOpenRouter) {
+        if (orRes.status === 'fulfilled' && Array.isArray(orRes.value) && orRes.value.length > 0) {
+          nextOr = mergeModels(orRes.value, 'openrouter');
+          setOpenRouterLiveModels(nextOr);
+        } else if (orRes.status === 'rejected') {
+          errors.push(`OpenRouter: ${orRes.reason?.message || 'failed'}`);
+        }
+      } else {
+        nextOr = null;
+        setOpenRouterLiveModels(null);
+      }
+
+      const nextCatalog = buildCatalog({
+        groqModels: nextGroq,
+        openrouterModels: nextOr,
+        hasGroqKey,
+        hasOpenRouterKey,
+      });
+
+      // Reconcile selected models across Chat, Transcription, and Speech against live catalog
+      setSelectedModels(prev => ({
+        chat: resolveModelForMode(prev.chat, 'chat', nextCatalog),
+        transcription: resolveModelForMode(prev.transcription, 'transcription', nextCatalog),
+        tts: resolveModelForMode(prev.tts, 'tts', nextCatalog),
+      }));
+
       if (!silent) {
-        toast.error(`Could not refresh models: ${error.message}`);
+        if (errors.length > 0) {
+          toast.error(`Model refresh issue — ${errors.join('; ')}`);
+        } else {
+          toast.success('Live model list refreshed');
+        }
       }
     } finally {
       isRefreshingModelsRef.current = false;
       setIsRefreshingModels(false);
     }
-  }, [apiKey]);
+  }, [apiKey, openRouterApiKey, hasGroqKey, hasOpenRouterKey, groqLiveModels, openRouterLiveModels]);
 
-  // Fetch live Groq models on every page load/refresh and whenever API key changes
+  // Fetch live models on page refresh and whenever API keys change
   useEffect(() => {
-    if (apiKey && !apiKey.startsWith('gsk_demo_')) {
-      refreshModels({ silent: true });
-    }
-  }, [apiKey, refreshModels]);
+    refreshModels({ silent: true });
+    // Only re-run automatically when key presence/values change, not on state updates from refreshModels itself
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [apiKey, openRouterApiKey]);
 
   const createNewSession = useCallback(() => {
-    const chatModel = selectedModels.chat || DEFAULT_CHAT_MODEL;
+    const chatModel = selectedModels.chat || DEFAULT_CHAT_KEY;
     const newSession = makeSession(chatModel);
     setSessions(prev => [newSession, ...prev]);
     setCurrentSessionId(newSession.id);
@@ -234,7 +315,7 @@ function App() {
     }
     const remaining = sessions.filter(s => s.id !== sessionId);
     if (remaining.length === 0) {
-      const fresh = makeSession(selectedModels.chat || DEFAULT_CHAT_MODEL);
+      const fresh = makeSession(selectedModels.chat || DEFAULT_CHAT_KEY);
       setSessions([fresh]);
       setCurrentSessionId(fresh.id);
     } else {
@@ -260,10 +341,10 @@ function App() {
     toast.success('Chat renamed');
   };
 
-  const handleSelectModel = (modelId) => {
-    setSelectedModels(prev => ({ ...prev, [currentView]: modelId }));
-    if (currentView === 'chat' && activeSessionId && isChatSelectable(modelId)) {
-      setSessions(prev => prev.map(s => (s.id === activeSessionId ? { ...s, model: modelId } : s)));
+  const handleSelectModel = (modelKey) => {
+    setSelectedModels(prev => ({ ...prev, [currentView]: modelKey }));
+    if (currentView === 'chat' && activeSessionId && isChatSelectable(modelKey)) {
+      setSessions(prev => prev.map(s => (s.id === activeSessionId ? { ...s, model: modelKey } : s)));
     }
   };
 
@@ -276,11 +357,17 @@ function App() {
     )));
   };
 
-  const generateTitle = async (userMessage, sessionId, chatModel) => {
+  const generateTitle = async (userMessage, sessionId, chatModelKey) => {
     try {
-      const groq = new Groq({ apiKey, dangerouslyAllowBrowser: true });
-      const titleModel = pickTitleModel(chatModel, availableModels);
-      const completion = await groq.chat.completions.create({
+      const titleModelKey = pickTitleModel(chatModelKey, availableModels);
+      const { provider, id: modelId } = decodeModelKey(titleModelKey);
+      const key = getKeyForProvider(provider);
+      if (!key) return;
+
+      const rawTitle = await createChatCompletion({
+        provider,
+        apiKey: key,
+        model: modelId,
         messages: [
           {
             role: 'system',
@@ -288,12 +375,11 @@ function App() {
           },
           { role: 'user', content: userMessage },
         ],
-        model: titleModel,
         temperature: 0.5,
-        max_tokens: 20,
+        maxTokens: 20,
       });
 
-      const title = completion.choices[0]?.message?.content?.trim();
+      const title = rawTitle?.trim();
       if (title) {
         setSessions(prev => prev.map(s => (s.id === sessionId ? { ...s, title } : s)));
       }
@@ -303,6 +389,14 @@ function App() {
   };
 
   const streamChatCompletion = async ({ sessionId, conversationMessages, sessionPromptOverride, modelToUse }) => {
+    const { provider, id: modelId } = decodeModelKey(modelToUse);
+    const providerKey = getKeyForProvider(provider);
+    if (!providerKey) {
+      setIsApiKeyModalOpen(true);
+      toast.error(`Please enter your ${PROVIDERS[provider]?.label || provider} API key`);
+      return;
+    }
+
     const controller = new AbortController();
     abortControllerRef.current = controller;
     setIsLoading(true);
@@ -327,37 +421,32 @@ function App() {
     let accumulatedReasoning = '';
 
     try {
-      const groq = new Groq({ apiKey, dangerouslyAllowBrowser: true });
-      const stream = await groq.chat.completions.create(
-        {
-          messages: apiMessages,
-          model: modelToUse,
-          temperature,
-          stream: true,
+      await streamProviderChat({
+        provider,
+        apiKey: providerKey,
+        model: modelId,
+        messages: apiMessages,
+        temperature,
+        signal: controller.signal,
+        onDelta: ({ content, reasoning }) => {
+          if (content) accumulatedContent += content;
+          if (reasoning) accumulatedReasoning += reasoning;
+
+          updateSessionMessages(sessionId, (msgs) => {
+            if (msgs.length === 0) return msgs;
+            const next = [...msgs];
+            const lastIdx = next.length - 1;
+            if (next[lastIdx]?.role === 'assistant') {
+              next[lastIdx] = {
+                ...next[lastIdx],
+                content: accumulatedContent,
+                ...(accumulatedReasoning ? { reasoning: accumulatedReasoning } : {}),
+              };
+            }
+            return next;
+          });
         },
-        { signal: controller.signal }
-      );
-
-      for await (const chunk of stream) {
-        const delta = chunk.choices?.[0]?.delta;
-        if (!delta) continue;
-        if (delta.content) accumulatedContent += delta.content;
-        if (delta.reasoning) accumulatedReasoning += delta.reasoning;
-
-        updateSessionMessages(sessionId, (msgs) => {
-          if (msgs.length === 0) return msgs;
-          const next = [...msgs];
-          const lastIdx = next.length - 1;
-          if (next[lastIdx]?.role === 'assistant') {
-            next[lastIdx] = {
-              ...next[lastIdx],
-              content: accumulatedContent,
-              ...(accumulatedReasoning ? { reasoning: accumulatedReasoning } : {}),
-            };
-          }
-          return next;
-        });
-      }
+      });
 
       if (!accumulatedContent && !accumulatedReasoning) {
         updateSessionMessages(sessionId, (msgs) => {
@@ -373,12 +462,11 @@ function App() {
       const isAborted = error?.name === 'AbortError' || controller.signal.aborted;
       if (isAborted) {
         if (!accumulatedContent && !accumulatedReasoning) {
-          // Remove empty placeholder if aborted before any tokens arrived
           updateSessionMessages(sessionId, conversationMessages);
         }
         toast.info('Generation stopped');
       } else {
-        console.error('Error calling Groq API:', error);
+        console.error(`Error calling ${provider} API:`, error);
         const termsInfo = parseTermsAcceptanceError(error.message, modelToUse);
         if (termsInfo) {
           toast.error(termsInfo.message, {
@@ -413,16 +501,23 @@ function App() {
       toast.error('Please enter a message');
       return;
     }
-    if (!apiKey) {
+    if (!hasAnyKey) {
       setIsApiKeyModalOpen(true);
-      toast.error('Please enter your API key');
+      toast.error('Please enter a Groq or OpenRouter API key');
+      return;
+    }
+
+    const modelToUse = resolveModelForMode(selectedModels.chat, 'chat', availableModels);
+    const { provider } = decodeModelKey(modelToUse);
+    if (!getKeyForProvider(provider)) {
+      setIsApiKeyModalOpen(true);
+      toast.error(`Please enter your ${PROVIDERS[provider]?.label || provider} API key`);
       return;
     }
 
     const targetSessionId = activeSessionId || createNewSession();
     const targetSession = sessions.find(s => s.id === targetSessionId);
     const existingMessages = targetSession ? targetSession.messages : [];
-    const modelToUse = selectedModels.chat || DEFAULT_CHAT_MODEL;
 
     const userMessage = { role: 'user', content: messageContent };
     const updatedMessages = [...existingMessages, userMessage];
@@ -448,7 +543,7 @@ function App() {
   };
 
   const handleRegenerate = async () => {
-    if (isLoading || !apiKey || !activeSessionId || messages.length === 0) return;
+    if (isLoading || !hasAnyKey || !activeSessionId || messages.length === 0) return;
 
     const lastMessage = messages[messages.length - 1];
     if (lastMessage.role !== 'assistant') return;
@@ -457,7 +552,7 @@ function App() {
     const lastUserMessage = messagesToKeep[messagesToKeep.length - 1];
     if (!lastUserMessage || lastUserMessage.role !== 'user') return;
 
-    const modelToUse = selectedModels.chat || DEFAULT_CHAT_MODEL;
+    const modelToUse = resolveModelForMode(selectedModels.chat, 'chat', availableModels);
     await streamChatCompletion({
       sessionId: activeSessionId,
       conversationMessages: messagesToKeep,
@@ -467,12 +562,12 @@ function App() {
   };
 
   const handleEdit = async (index, newContent) => {
-    if (isLoading || !apiKey || !activeSessionId) return;
+    if (isLoading || !hasAnyKey || !activeSessionId) return;
 
     const messagesToKeep = messages.slice(0, index);
     const userMessage = { role: 'user', content: newContent, edited: true };
     const updatedMessages = [...messagesToKeep, userMessage];
-    const modelToUse = selectedModels.chat || DEFAULT_CHAT_MODEL;
+    const modelToUse = resolveModelForMode(selectedModels.chat, 'chat', availableModels);
 
     await streamChatCompletion({
       sessionId: activeSessionId,
@@ -500,7 +595,7 @@ function App() {
     a.click();
     document.body.removeChild(a);
     URL.revokeObjectURL(url);
-    toast.success('Backup exported (API key excluded)');
+    toast.success('Backup exported (API keys excluded)');
   };
 
   const handleImportBackup = async (rawText) => {
@@ -544,7 +639,7 @@ function App() {
     } catch (error) {
       console.error('Failed clearing IndexedDB:', error);
     }
-    const fresh = makeSession(selectedModels.chat || DEFAULT_CHAT_MODEL);
+    const fresh = makeSession(selectedModels.chat || DEFAULT_CHAT_KEY);
     setSessions([fresh]);
     setCurrentSessionId(fresh.id);
     toast.success('All local chats, transcriptions, and speech cleared');
@@ -596,6 +691,8 @@ function App() {
         onClose={() => setIsApiKeyModalOpen(false)}
         apiKey={apiKey}
         setApiKey={setApiKey}
+        openRouterApiKey={openRouterApiKey}
+        setOpenRouterApiKey={setOpenRouterApiKey}
         systemPrompt={systemPrompt}
         setSystemPrompt={setSystemPrompt}
         sessionSystemPrompt={activeSession?.systemPrompt || ''}

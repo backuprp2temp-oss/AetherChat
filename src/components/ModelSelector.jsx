@@ -1,6 +1,14 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { cn } from '../lib/utils';
-import { models as defaultModels, isTranscribeModel, isTtsModel, isChatSelectable, modelName } from '../lib/models';
+import {
+    models as defaultModels,
+    isTranscribeModel,
+    isTtsModel,
+    isChatSelectable,
+    modelName,
+    decodeModelKey,
+    encodeModelKey,
+} from '../lib/models';
 import { ChevronDown, Check, RefreshCw, Search } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 
@@ -8,6 +16,11 @@ const CATEGORY_BADGE = {
     reasoning: 'Reasoning',
     compound: 'Agentic',
     guard: 'Guard',
+};
+
+const PROVIDER_LABEL = {
+    groq: 'Groq',
+    openrouter: 'OpenRouter',
 };
 
 export function ModelSelector({
@@ -22,6 +35,7 @@ export function ModelSelector({
 }) {
     const containerRef = useRef(null);
     const [filter, setFilter] = useState('');
+    const [providerTab, setProviderTab] = useState('all');
 
     const closeMenu = () => {
         setFilter('');
@@ -51,20 +65,33 @@ export function ModelSelector({
     }, [isOpen, setIsOpen]);
 
     const modeModels = availableModels.filter((m) => {
-        if (mode === 'transcribe') return isTranscribeModel(m.id);
-        if (mode === 'tts') return isTtsModel(m.id);
-        return isChatSelectable(m.id);
+        if (mode === 'transcribe') return isTranscribeModel(m);
+        if (mode === 'tts') return isTtsModel(m);
+        return isChatSelectable(m);
     });
 
+    const providersInMode = Array.from(new Set(modeModels.map(m => m.provider || 'groq')));
+    const hasMultipleProviders = mode === 'chat' && providersInMode.length > 1;
+    const effectiveProviderTab = hasMultipleProviders && providersInMode.includes(providerTab) ? providerTab : 'all';
+
+    const byProvider = effectiveProviderTab === 'all'
+        ? modeModels
+        : modeModels.filter(m => (m.provider || 'groq') === effectiveProviderTab);
+
     const filteredModels = filter.trim()
-        ? modeModels.filter(
-            (m) =>
-                m.name.toLowerCase().includes(filter.toLowerCase()) ||
-                m.id.toLowerCase().includes(filter.toLowerCase())
-        )
-        : modeModels;
+        ? byProvider.filter((m) => {
+            const q = filter.toLowerCase();
+            return (
+                m.name.toLowerCase().includes(q) ||
+                m.id.toLowerCase().includes(q) ||
+                (m.provider || '').toLowerCase().includes(q)
+            );
+        })
+        : byProvider;
 
     const showFilterInput = modeModels.length > 6;
+    const { provider: activeProvider, id: activeId } = decodeModelKey(currentModel);
+    const activeCanonical = encodeModelKey(activeProvider, activeId);
 
     return (
         <div ref={containerRef} className="relative">
@@ -78,7 +105,14 @@ export function ModelSelector({
                     isOpen ? 'border-teal ring-2 ring-teal/25' : 'border-border hover:border-borderstrong'
                 )}
             >
-                <span className="truncate">{modelName(currentModel, availableModels)}</span>
+                <span className="flex min-w-0 items-center gap-1.5">
+                    {hasMultipleProviders && (
+                        <span className="shrink-0 rounded-md bg-teal-soft px-1.5 py-0.5 text-[10px] font-semibold text-teal">
+                            {PROVIDER_LABEL[activeProvider] || activeProvider}
+                        </span>
+                    )}
+                    <span className="truncate">{modelName(currentModel, availableModels)}</span>
+                </span>
                 <ChevronDown className={cn('h-4 w-4 shrink-0 text-faint transition-transform duration-200', isOpen && 'rotate-180')} />
             </button>
 
@@ -89,7 +123,7 @@ export function ModelSelector({
                         animate={{ opacity: 1, y: 0, scale: 1 }}
                         exit={{ opacity: 0, y: -6, scale: 0.98 }}
                         transition={{ duration: 0.15, ease: [0.16, 1, 0.3, 1] }}
-                        className="absolute left-0 top-full z-50 mt-2 w-72 max-w-[calc(100vw-2rem)] overflow-hidden rounded-xl border border-border bg-surface py-1.5 shadow-lift sm:w-full"
+                        className="absolute left-0 top-full z-50 mt-2 w-80 max-w-[calc(100vw-2rem)] overflow-hidden rounded-xl border border-border bg-surface py-1.5 shadow-lift"
                         role="listbox"
                     >
                         {(showFilterInput || onRefreshModels) && (
@@ -116,8 +150,8 @@ export function ModelSelector({
                                         type="button"
                                         onClick={onRefreshModels}
                                         disabled={isRefreshingModels}
-                                        title="Refresh live models from Groq"
-                                        aria-label="Refresh live models from Groq"
+                                        title="Refresh live models"
+                                        aria-label="Refresh live models"
                                         className="flex items-center gap-1 rounded-md px-1.5 py-1 text-[11px] font-medium text-faint transition-colors hover:bg-surface2 hover:text-ink disabled:opacity-50"
                                     >
                                         <RefreshCw className={cn('h-3 w-3', isRefreshingModels && 'animate-spin')} />
@@ -126,6 +160,27 @@ export function ModelSelector({
                                 )}
                             </div>
                         )}
+
+                        {hasMultipleProviders && (
+                            <div className="flex gap-1 border-b border-border px-2 py-1.5">
+                                {['all', ...providersInMode].map((tab) => (
+                                    <button
+                                        key={tab}
+                                        type="button"
+                                        onClick={() => setProviderTab(tab)}
+                                        className={cn(
+                                            'rounded-md px-2 py-1 text-[11px] font-semibold transition-colors',
+                                            effectiveProviderTab === tab
+                                                ? 'bg-teal-soft text-teal'
+                                                : 'text-muted hover:bg-surface2 hover:text-ink'
+                                        )}
+                                    >
+                                        {tab === 'all' ? 'All' : (PROVIDER_LABEL[tab] || tab)}
+                                    </button>
+                                ))}
+                            </div>
+                        )}
+
                         <div className="max-h-72 overflow-y-auto py-0.5">
                             {filteredModels.length === 0 ? (
                                 <div className="px-3.5 py-3 text-center text-xs text-faint">
@@ -133,32 +188,46 @@ export function ModelSelector({
                                 </div>
                             ) : (
                                 filteredModels.map((model) => {
+                                    const modelKey = model.key || encodeModelKey(model.provider || 'groq', model.id);
+                                    const isSelected = activeCanonical === modelKey;
                                     const badge = CATEGORY_BADGE[model.category];
+                                    const showProviderTag = mode === 'chat' && (hasMultipleProviders || model.provider === 'openrouter');
+
                                     return (
                                         <button
-                                            key={model.id}
+                                            key={modelKey}
                                             type="button"
                                             role="option"
-                                            aria-selected={currentModel === model.id}
+                                            aria-selected={isSelected}
                                             onClick={() => {
-                                                onSelectModel(model.id);
+                                                onSelectModel(modelKey);
                                                 closeMenu();
                                             }}
                                             className={cn(
                                                 'flex w-full items-center justify-between gap-2 px-3.5 py-2 text-left text-sm transition-colors duration-150',
-                                                currentModel === model.id
+                                                isSelected
                                                     ? 'font-semibold text-teal'
                                                     : 'text-muted hover:bg-surface2 hover:text-ink'
                                             )}
                                         >
                                             <span className="min-w-0 flex-1 truncate">{model.name}</span>
-                                            <span className="flex shrink-0 items-center gap-1.5">
+                                            <span className="flex shrink-0 items-center gap-1">
+                                                {model.isFree && (
+                                                    <span className="rounded-md bg-teal-soft px-1.5 py-0.5 text-[10px] font-semibold text-teal">
+                                                        Free
+                                                    </span>
+                                                )}
                                                 {badge && (
                                                     <span className="rounded-md border border-border bg-surface2 px-1.5 py-0.5 text-[10px] font-medium text-faint">
                                                         {badge}
                                                     </span>
                                                 )}
-                                                {currentModel === model.id && <Check className="h-4 w-4 shrink-0" />}
+                                                {showProviderTag && (
+                                                    <span className="rounded-md border border-border bg-bg px-1.5 py-0.5 text-[10px] font-medium text-faint">
+                                                        {PROVIDER_LABEL[model.provider] || model.provider}
+                                                    </span>
+                                                )}
+                                                {isSelected && <Check className="h-4 w-4 shrink-0" />}
                                             </span>
                                         </button>
                                     );

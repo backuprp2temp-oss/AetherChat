@@ -1,5 +1,6 @@
 export const STORAGE_KEYS = {
     API_KEY: 'groq_api_key',
+    OPENROUTER_API_KEY: 'openrouter_api_key',
     SYSTEM_PROMPT: 'groq_system_prompt',
     SESSIONS: 'chat_sessions',
     CURRENT_SESSION_ID: 'current_session_id',

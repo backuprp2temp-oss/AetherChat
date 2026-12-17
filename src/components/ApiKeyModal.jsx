@@ -15,6 +15,8 @@ export function ApiKeyModal({
     onClose,
     apiKey,
     setApiKey,
+    openRouterApiKey = '',
+    setOpenRouterApiKey,
     systemPrompt,
     setSystemPrompt,
     sessionSystemPrompt,
@@ -28,9 +30,12 @@ export function ApiKeyModal({
     onClearLocalData,
 }) {
     const [showApiKey, setShowApiKey] = useState(false);
+    const [showOpenRouterKey, setShowOpenRouterKey] = useState(false);
     const [activeTab, setActiveTab] = useState('general');
     const [confirmClear, setConfirmClear] = useState(false);
     const fileInputRef = useRef(null);
+
+    const hasAnyKey = Boolean(apiKey?.trim() || openRouterApiKey?.trim());
 
     useEffect(() => {
         if (!isOpen) {
@@ -38,13 +43,13 @@ export function ApiKeyModal({
             return;
         }
         const handleKeyDown = (e) => {
-            if (e.key === 'Escape' && apiKey) {
+            if (e.key === 'Escape' && hasAnyKey) {
                 onClose();
             }
         };
         document.addEventListener('keydown', handleKeyDown);
         return () => document.removeEventListener('keydown', handleKeyDown);
-    }, [isOpen, apiKey, onClose]);
+    }, [isOpen, hasAnyKey, onClose]);
 
     const handleFileSelect = async (e) => {
         const file = e.target.files?.[0];
@@ -66,7 +71,7 @@ export function ApiKeyModal({
                     exit={{ opacity: 0 }}
                     transition={{ duration: 0.15 }}
                     className="fixed inset-0 z-50 flex items-center justify-center bg-ink/45 p-4"
-                    onClick={() => apiKey && onClose()}
+                    onClick={() => hasAnyKey && onClose()}
                 >
                     <motion.div
                         initial={{ opacity: 0, scale: 0.97 }}
@@ -81,7 +86,7 @@ export function ApiKeyModal({
                     >
                         <div className="flex shrink-0 items-center justify-between border-b border-border px-5 py-4">
                             <h2 className="text-base font-bold text-ink">Settings</h2>
-                            {apiKey && (
+                            {hasAnyKey && (
                                 <button
                                     type="button"
                                     onClick={onClose}
@@ -135,15 +140,44 @@ export function ApiKeyModal({
                                                 type="button"
                                                 onClick={() => setShowApiKey(!showApiKey)}
                                                 className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-md p-1 text-faint transition-colors hover:text-ink"
-                                                aria-label={showApiKey ? 'Hide API key' : 'Show API key'}
+                                                aria-label={showApiKey ? 'Hide Groq API key' : 'Show Groq API key'}
                                             >
                                                 {showApiKey ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                                             </button>
                                         </div>
                                         <p className="text-xs text-faint">
-                                            Stored only in this browser&apos;s localStorage — never sent anywhere but Groq.
+                                            Powers Groq chat, Transcription, and Speech.
                                         </p>
                                     </div>
+
+                                    {setOpenRouterApiKey && (
+                                        <div className="space-y-1.5">
+                                            <label htmlFor="openrouter-api-key" className="text-sm font-semibold text-ink">OpenRouter API key</label>
+                                            <div className="relative">
+                                                <Key className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-faint" />
+                                                <input
+                                                    id="openrouter-api-key"
+                                                    type={showOpenRouterKey ? 'text' : 'password'}
+                                                    value={openRouterApiKey}
+                                                    onChange={(e) => setOpenRouterApiKey(e.target.value)}
+                                                    placeholder="sk-or-..."
+                                                    autoComplete="off"
+                                                    className="w-full rounded-xl border border-border bg-bg py-2.5 pl-10 pr-10 font-mono text-sm text-ink placeholder:text-faint focus:border-teal focus:outline-none focus:ring-2 focus:ring-teal/25"
+                                                />
+                                                <button
+                                                    type="button"
+                                                    onClick={() => setShowOpenRouterKey(!showOpenRouterKey)}
+                                                    className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-md p-1 text-faint transition-colors hover:text-ink"
+                                                    aria-label={showOpenRouterKey ? 'Hide OpenRouter API key' : 'Show OpenRouter API key'}
+                                                >
+                                                    {showOpenRouterKey ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                                                </button>
+                                            </div>
+                                            <p className="text-xs text-faint">
+                                                Optional: unlocks OpenRouter chat models directly from your browser. Keys stay in localStorage.
+                                            </p>
+                                        </div>
+                                    )}
 
                                     <div className="space-y-1.5">
                                         <label htmlFor="system-prompt" className="text-sm font-semibold text-ink">Global system prompt</label>
@@ -252,7 +286,7 @@ export function ApiKeyModal({
                                             />
                                         </div>
                                         <p className="text-xs text-faint">
-                                            Backups include all chats and preferences as JSON (your API key is never exported).
+                                            Backups include all chats and preferences as JSON (your API keys are never exported).
                                         </p>
 
                                         {onClearLocalData && (
@@ -299,7 +333,7 @@ export function ApiKeyModal({
                             <button
                                 type="button"
                                 onClick={onClose}
-                                disabled={!apiKey}
+                                disabled={!hasAnyKey}
                                 className="w-full rounded-xl bg-teal py-2.5 text-sm font-semibold text-teal-contrast transition-colors duration-150 hover:bg-teal-dim disabled:cursor-not-allowed disabled:opacity-50"
                             >
                                 Save &amp; continue

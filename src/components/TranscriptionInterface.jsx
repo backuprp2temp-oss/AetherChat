@@ -4,7 +4,7 @@ import { cn } from '../lib/utils';
 import Groq from 'groq-sdk';
 import { motion, AnimatePresence } from 'framer-motion';
 import { AudioVisualizer } from './AudioVisualizer';
-import { modelName } from '../lib/models';
+import { modelName, decodeModelKey } from '../lib/models';
 import { toast } from 'sonner';
 import { saveTranscription, getAllTranscriptions, deleteTranscription } from '../lib/transcriptionStorage';
 
@@ -173,9 +173,10 @@ export function TranscriptionInterface({ apiKey, model, onMissingApiKey }) {
         setIsTranscribing(true);
         try {
             const groq = new Groq({ apiKey, dangerouslyAllowBrowser: true });
+            const { id: whisperModelId } = decodeModelKey(model);
             const payload = {
                 file: audioFile,
-                model: model || 'whisper-large-v3',
+                model: whisperModelId || 'whisper-large-v3',
                 response_format: 'verbose_json',
                 temperature: 0.0,
             };
@@ -194,7 +195,7 @@ export function TranscriptionInterface({ apiKey, model, onMissingApiKey }) {
                 segments: response.segments,
                 fileName: audioFile.name,
                 timestamp: new Date(),
-                model: model || 'whisper-large-v3',
+                model: whisperModelId || 'whisper-large-v3',
                 duration: response.duration,
             };
 
@@ -301,6 +302,21 @@ export function TranscriptionInterface({ apiKey, model, onMissingApiKey }) {
                         {history.length} saved
                     </div>
                 </div>
+
+                {!apiKey && (
+                    <div className="flex shrink-0 items-center justify-between gap-3 rounded-xl border border-border bg-surface px-4 py-3 text-xs">
+                        <span className="text-muted">
+                            Transcription uses Groq Whisper and requires a <strong className="text-ink">Groq API key</strong>.
+                        </span>
+                        <button
+                            type="button"
+                            onClick={() => onMissingApiKey?.()}
+                            className="shrink-0 rounded-lg bg-teal px-3 py-1.5 font-semibold text-teal-contrast transition-colors hover:bg-teal-dim"
+                        >
+                            Add Groq key
+                        </button>
+                    </div>
+                )}
 
                 <div className="grid min-h-0 flex-1 gap-6 lg:grid-cols-12">
                     {/* Left column: input & history */}
