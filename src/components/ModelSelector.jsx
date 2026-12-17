@@ -64,6 +64,8 @@ export function ModelSelector({
         )
         : modeModels;
 
+    const showFilterInput = modeModels.length > 6;
+
     return (
         <div ref={containerRef} className="relative">
             <button
@@ -90,27 +92,36 @@ export function ModelSelector({
                         className="absolute left-0 top-full z-50 mt-2 w-72 max-w-[calc(100vw-2rem)] overflow-hidden rounded-xl border border-border bg-surface py-1.5 shadow-lift sm:w-full"
                         role="listbox"
                     >
-                        {modeModels.length > 6 && (
-                            <div className="flex items-center gap-1.5 border-b border-border px-2.5 pb-1.5 pt-1">
-                                <Search className="h-3.5 w-3.5 shrink-0 text-faint" />
-                                <input
-                                    type="text"
-                                    value={filter}
-                                    onChange={(e) => setFilter(e.target.value)}
-                                    placeholder="Filter models…"
-                                    aria-label="Filter models"
-                                    className="min-w-0 flex-1 bg-transparent text-xs text-ink placeholder:text-faint focus:outline-none"
-                                />
+                        {(showFilterInput || onRefreshModels) && (
+                            <div className="flex items-center justify-between gap-1.5 border-b border-border px-2.5 pb-1.5 pt-1">
+                                {showFilterInput ? (
+                                    <>
+                                        <Search className="h-3.5 w-3.5 shrink-0 text-faint" />
+                                        <input
+                                            type="text"
+                                            value={filter}
+                                            onChange={(e) => setFilter(e.target.value)}
+                                            placeholder="Filter models…"
+                                            aria-label="Filter models"
+                                            className="min-w-0 flex-1 bg-transparent text-xs text-ink placeholder:text-faint focus:outline-none"
+                                        />
+                                    </>
+                                ) : (
+                                    <span className="px-1 text-[11px] font-semibold text-faint">
+                                        {mode === 'transcribe' ? 'Transcription models' : mode === 'tts' ? 'Speech models' : 'Models'}
+                                    </span>
+                                )}
                                 {onRefreshModels && (
                                     <button
                                         type="button"
                                         onClick={onRefreshModels}
                                         disabled={isRefreshingModels}
-                                        title="Refresh models from Groq"
-                                        aria-label="Refresh models from Groq"
-                                        className="rounded-md p-1 text-faint transition-colors hover:bg-surface2 hover:text-ink disabled:opacity-50"
+                                        title="Refresh live models from Groq"
+                                        aria-label="Refresh live models from Groq"
+                                        className="flex items-center gap-1 rounded-md px-1.5 py-1 text-[11px] font-medium text-faint transition-colors hover:bg-surface2 hover:text-ink disabled:opacity-50"
                                     >
-                                        <RefreshCw className={cn('h-3.5 w-3.5', isRefreshingModels && 'animate-spin')} />
+                                        <RefreshCw className={cn('h-3 w-3', isRefreshingModels && 'animate-spin')} />
+                                        {!showFilterInput && <span>Refresh</span>}
                                     </button>
                                 )}
                             </div>
@@ -118,7 +129,7 @@ export function ModelSelector({
                         <div className="max-h-72 overflow-y-auto py-0.5">
                             {filteredModels.length === 0 ? (
                                 <div className="px-3.5 py-3 text-center text-xs text-faint">
-                                    No matching models
+                                    {filter.trim() ? 'No matching models' : 'No models available for this view'}
                                 </div>
                             ) : (
                                 filteredModels.map((model) => {

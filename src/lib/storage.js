@@ -5,6 +5,8 @@ export const STORAGE_KEYS = {
     CURRENT_SESSION_ID: 'current_session_id',
     THEME: 'aether_theme',
     CURRENT_MODEL: 'aether_model',
+    TRANSCRIBE_MODEL: 'aether_transcribe_model',
+    TTS_MODEL: 'aether_tts_model',
     CONTEXT_LIMIT: 'aether_context_limit',
     TEMPERATURE: 'aether_temperature',
 };

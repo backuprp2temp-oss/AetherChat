@@ -4,7 +4,7 @@ import Groq from 'groq-sdk';
 import { toast } from 'sonner';
 import { cn } from '../lib/utils';
 
-export function VoiceInput({ apiKey, onTranscribe, onMissingApiKey, disabled }) {
+export function VoiceInput({ apiKey, model = 'whisper-large-v3', onTranscribe, onMissingApiKey, disabled }) {
     const [isRecording, setIsRecording] = useState(false);
     const [isTranscribing, setIsTranscribing] = useState(false);
     const mediaRecorderRef = useRef(null);
@@ -37,7 +37,7 @@ export function VoiceInput({ apiKey, onTranscribe, onMissingApiKey, disabled }) 
 
             const transcription = await groq.audio.transcriptions.create({
                 file,
-                model: 'whisper-large-v3',
+                model: model || 'whisper-large-v3',
             });
 
             if (transcription?.text) {

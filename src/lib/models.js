@@ -57,7 +57,7 @@ export function isDeprecatedModel(id = '') {
 export function classifyModel(id = '') {
     const lower = id.toLowerCase();
     if (lower.includes('whisper')) return 'transcribe';
-    if (lower.includes('tts') || lower.includes('orpheus')) return 'tts';
+    if (lower.includes('tts') || lower.includes('orpheus') || lower.includes('kokoro')) return 'tts';
     if (lower.includes('guard') || lower.includes('safeguard')) return 'guard';
     if (lower.includes('compound')) return 'compound';
     if (lower.includes('qwen3') || lower.includes('gpt-oss') || lower.includes('deepseek-r1') || lower.includes('qwq')) return 'reasoning';
@@ -65,11 +65,11 @@ export function classifyModel(id = '') {
 }
 
 export function isTranscribeModel(id) {
-    return classifyModel(id) === 'transcribe';
+    return Boolean(id) && classifyModel(id) === 'transcribe';
 }
 
 export function isTtsModel(id) {
-    return classifyModel(id) === 'tts';
+    return Boolean(id) && classifyModel(id) === 'tts';
 }
 
 export function isChatSelectable(id) {
@@ -103,7 +103,7 @@ export function mergeModels(apiModels = []) {
     const seen = new Set();
 
     for (const item of apiModels) {
-        if (!item?.id) continue;
+        if (!item?.id || item.active === false) continue;
         const key = item.id.toLowerCase();
         if (seen.has(key)) continue;
         seen.add(key);
@@ -118,15 +118,33 @@ export function mergeModels(apiModels = []) {
         });
     }
 
-    // Preserve curated audio models if a user key omits or filters them
-    for (const fallback of models) {
-        const key = fallback.id.toLowerCase();
-        if (!seen.has(key) && (fallback.category === 'transcribe' || fallback.category === 'tts')) {
-            merged.push({ ...fallback, live: false });
-        }
+    return merged.length > 0 ? merged : models;
+}
+
+export function resolveModelForMode(currentId, mode, catalog = models) {
+    const predicate = mode === 'transcription' || mode === 'transcribe'
+        ? isTranscribeModel
+        : mode === 'tts'
+            ? isTtsModel
+            : isChatSelectable;
+
+    const preferredDefault = mode === 'transcription' || mode === 'transcribe'
+        ? DEFAULT_TRANSCRIBE_MODEL
+        : mode === 'tts'
+            ? DEFAULT_TTS_MODEL
+            : DEFAULT_CHAT_MODEL;
+
+    const matching = catalog.filter(m => predicate(m.id));
+    if (matching.length === 0) return currentId || preferredDefault;
+
+    if (currentId && matching.some(m => m.id === currentId)) {
+        return currentId;
     }
 
-    return merged;
+    const preferred = matching.find(m => m.id === preferredDefault)
+        || matching.find(m => !isGuardModel(m.id))
+        || matching[0];
+    return preferred.id;
 }
 
 export function getTtsConfig(modelId = DEFAULT_TTS_MODEL) {

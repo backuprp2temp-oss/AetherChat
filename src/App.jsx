@@ -13,10 +13,9 @@ import {
   DEFAULT_TRANSCRIBE_MODEL,
   DEFAULT_TTS_MODEL,
   isChatSelectable,
-  isTranscribeModel,
-  isTtsModel,
   mergeModels,
   pickTitleModel,
+  resolveModelForMode,
 } from './lib/models';
 import {
   STORAGE_KEYS,
@@ -46,11 +45,13 @@ function makeSession(model = DEFAULT_CHAT_MODEL) {
 function App() {
   const [apiKey, setApiKey] = useState(() => readStorage(STORAGE_KEYS.API_KEY, ''));
   const [isApiKeyModalOpen, setIsApiKeyModalOpen] = useState(() => !readStorage(STORAGE_KEYS.API_KEY, ''));
-  const [currentModel, setCurrentModel] = useState(() => {
-    const saved = readStorage(STORAGE_KEYS.CURRENT_MODEL, DEFAULT_CHAT_MODEL);
-    return isChatSelectable(saved) ? saved : DEFAULT_CHAT_MODEL;
-  });
+  const [selectedModels, setSelectedModels] = useState(() => ({
+    chat: resolveModelForMode(readStorage(STORAGE_KEYS.CURRENT_MODEL, DEFAULT_CHAT_MODEL), 'chat', curatedModels),
+    transcription: resolveModelForMode(readStorage(STORAGE_KEYS.TRANSCRIBE_MODEL, DEFAULT_TRANSCRIBE_MODEL), 'transcription', curatedModels),
+    tts: resolveModelForMode(readStorage(STORAGE_KEYS.TTS_MODEL, DEFAULT_TTS_MODEL), 'tts', curatedModels),
+  }));
   const [currentView, setCurrentView] = useState('chat'); // 'chat', 'transcription', or 'tts'
+  const currentModel = selectedModels[currentView];
   const [systemPrompt, setSystemPrompt] = useState(() => readStorage(STORAGE_KEYS.SYSTEM_PROMPT, ''));
   const [temperature, setTemperature] = useState(() => {
     const raw = parseFloat(readStorage(STORAGE_KEYS.TEMPERATURE, String(DEFAULT_TEMPERATURE)));
@@ -140,10 +141,10 @@ function App() {
   }, [contextLimit]);
 
   useEffect(() => {
-    if (isChatSelectable(currentModel)) {
-      writeStorage(STORAGE_KEYS.CURRENT_MODEL, currentModel);
-    }
-  }, [currentModel]);
+    writeStorage(STORAGE_KEYS.CURRENT_MODEL, selectedModels.chat);
+    writeStorage(STORAGE_KEYS.TRANSCRIBE_MODEL, selectedModels.transcription);
+    writeStorage(STORAGE_KEYS.TTS_MODEL, selectedModels.tts);
+  }, [selectedModels]);
 
   useEffect(() => {
     writeJsonStorage(STORAGE_KEYS.SESSIONS, sessions);
@@ -153,8 +154,11 @@ function App() {
     writeStorage(STORAGE_KEYS.CURRENT_SESSION_ID, activeSessionId);
   }, [activeSessionId]);
 
+  const isRefreshingModelsRef = useRef(false);
+
   const refreshModels = useCallback(async ({ silent = false } = {}) => {
-    if (!apiKey) return;
+    if (!apiKey || apiKey.startsWith('gsk_demo_') || isRefreshingModelsRef.current) return;
+    isRefreshingModelsRef.current = true;
     setIsRefreshingModels(true);
     try {
       const groq = new Groq({ apiKey, dangerouslyAllowBrowser: true });
@@ -162,15 +166,12 @@ function App() {
       if (Array.isArray(res?.data) && res.data.length > 0) {
         const merged = mergeModels(res.data);
         setAvailableModels(merged);
-        // If current chat model isn't in the live list, fall back to a live chat model
-        setCurrentModel(prev => {
-          if (!isChatSelectable(prev)) return prev;
-          const stillActive = merged.some(m => m.id === prev);
-          if (stillActive) return prev;
-          const fallback = merged.find(m => m.id === DEFAULT_CHAT_MODEL)
-            || merged.find(m => isChatSelectable(m.id));
-          return fallback?.id || DEFAULT_CHAT_MODEL;
-        });
+        // Reconcile selected models across Chat, Transcription, and Speech against live Groq models
+        setSelectedModels(prev => ({
+          chat: resolveModelForMode(prev.chat, 'chat', merged),
+          transcription: resolveModelForMode(prev.transcription, 'transcription', merged),
+          tts: resolveModelForMode(prev.tts, 'tts', merged),
+        }));
         if (!silent) toast.success('Model list refreshed from Groq');
       }
     } catch (error) {
@@ -178,11 +179,12 @@ function App() {
         toast.error(`Could not refresh models: ${error.message}`);
       }
     } finally {
+      isRefreshingModelsRef.current = false;
       setIsRefreshingModels(false);
     }
   }, [apiKey]);
 
-  // Fetch live Groq models silently when an API key is available
+  // Fetch live Groq models on every page load/refresh and whenever API key changes
   useEffect(() => {
     if (apiKey && !apiKey.startsWith('gsk_demo_')) {
       refreshModels({ silent: true });
@@ -190,17 +192,14 @@ function App() {
   }, [apiKey, refreshModels]);
 
   const createNewSession = useCallback(() => {
-    const chatModel = isChatSelectable(currentModel) ? currentModel : DEFAULT_CHAT_MODEL;
+    const chatModel = selectedModels.chat || DEFAULT_CHAT_MODEL;
     const newSession = makeSession(chatModel);
     setSessions(prev => [newSession, ...prev]);
     setCurrentSessionId(newSession.id);
     setInput('');
     setCurrentView('chat');
-    if (!isChatSelectable(currentModel)) {
-      setCurrentModel(chatModel);
-    }
     return newSession.id;
-  }, [currentModel]);
+  }, [selectedModels.chat]);
 
   // Global keyboard shortcuts: Cmd/Ctrl+K (focus search), Cmd/Ctrl+Shift+O (new chat)
   useEffect(() => {
@@ -234,7 +233,7 @@ function App() {
     }
     const remaining = sessions.filter(s => s.id !== sessionId);
     if (remaining.length === 0) {
-      const fresh = makeSession(isChatSelectable(currentModel) ? currentModel : DEFAULT_CHAT_MODEL);
+      const fresh = makeSession(selectedModels.chat || DEFAULT_CHAT_MODEL);
       setSessions([fresh]);
       setCurrentSessionId(fresh.id);
     } else {
@@ -242,7 +241,8 @@ function App() {
       if (activeSessionId === sessionId) {
         setCurrentSessionId(remaining[0].id);
         if (currentView === 'chat' && remaining[0].model && isChatSelectable(remaining[0].model)) {
-          setCurrentModel(remaining[0].model);
+          const resolved = resolveModelForMode(remaining[0].model, 'chat', availableModels);
+          setSelectedModels(prev => ({ ...prev, chat: resolved }));
         }
       }
     }
@@ -260,7 +260,7 @@ function App() {
   };
 
   const handleSelectModel = (modelId) => {
-    setCurrentModel(modelId);
+    setSelectedModels(prev => ({ ...prev, [currentView]: modelId }));
     if (currentView === 'chat' && activeSessionId && isChatSelectable(modelId)) {
       setSessions(prev => prev.map(s => (s.id === activeSessionId ? { ...s, model: modelId } : s)));
     }
@@ -411,7 +411,7 @@ function App() {
     const targetSessionId = activeSessionId || createNewSession();
     const targetSession = sessions.find(s => s.id === targetSessionId);
     const existingMessages = targetSession ? targetSession.messages : [];
-    const modelToUse = isChatSelectable(currentModel) ? currentModel : DEFAULT_CHAT_MODEL;
+    const modelToUse = selectedModels.chat || DEFAULT_CHAT_MODEL;
 
     const userMessage = { role: 'user', content: messageContent };
     const updatedMessages = [...existingMessages, userMessage];
@@ -446,7 +446,7 @@ function App() {
     const lastUserMessage = messagesToKeep[messagesToKeep.length - 1];
     if (!lastUserMessage || lastUserMessage.role !== 'user') return;
 
-    const modelToUse = isChatSelectable(currentModel) ? currentModel : DEFAULT_CHAT_MODEL;
+    const modelToUse = selectedModels.chat || DEFAULT_CHAT_MODEL;
     await streamChatCompletion({
       sessionId: activeSessionId,
       conversationMessages: messagesToKeep,
@@ -461,7 +461,7 @@ function App() {
     const messagesToKeep = messages.slice(0, index);
     const userMessage = { role: 'user', content: newContent, edited: true };
     const updatedMessages = [...messagesToKeep, userMessage];
-    const modelToUse = isChatSelectable(currentModel) ? currentModel : DEFAULT_CHAT_MODEL;
+    const modelToUse = selectedModels.chat || DEFAULT_CHAT_MODEL;
 
     await streamChatCompletion({
       sessionId: activeSessionId,
@@ -476,7 +476,7 @@ function App() {
       sessions,
       systemPrompt,
       theme,
-      currentModel,
+      currentModel: selectedModels.chat,
       contextLimit,
       temperature,
     });
@@ -511,7 +511,8 @@ function App() {
       if (typeof settings.systemPrompt === 'string') setSystemPrompt(settings.systemPrompt);
       if (typeof settings.theme === 'string') setTheme(settings.theme);
       if (typeof settings.currentModel === 'string' && isChatSelectable(settings.currentModel)) {
-        setCurrentModel(settings.currentModel);
+        const resolved = resolveModelForMode(settings.currentModel, 'chat', availableModels);
+        setSelectedModels(prev => ({ ...prev, chat: resolved }));
       }
       if (typeof settings.contextLimit === 'number') setContextLimit(settings.contextLimit);
       if (typeof settings.temperature === 'number') setTemperature(settings.temperature);
@@ -532,7 +533,7 @@ function App() {
     } catch (error) {
       console.error('Failed clearing IndexedDB:', error);
     }
-    const fresh = makeSession(isChatSelectable(currentModel) ? currentModel : DEFAULT_CHAT_MODEL);
+    const fresh = makeSession(selectedModels.chat || DEFAULT_CHAT_MODEL);
     setSessions([fresh]);
     setCurrentSessionId(fresh.id);
     toast.success('All local chats, transcriptions, and speech cleared');
@@ -556,7 +557,8 @@ function App() {
         setCurrentView('chat');
         const target = sessions.find(s => s.id === id);
         if (target?.model && isChatSelectable(target.model)) {
-          setCurrentModel(target.model);
+          const resolved = resolveModelForMode(target.model, 'chat', availableModels);
+          setSelectedModels(prev => ({ ...prev, chat: resolved }));
         }
       }}
       onDeleteSession={deleteSession}
@@ -564,14 +566,14 @@ function App() {
       currentView={currentView}
       onViewChange={(view) => {
         setCurrentView(view);
-        if (view === 'transcription' && !isTranscribeModel(currentModel)) {
-          setCurrentModel(DEFAULT_TRANSCRIBE_MODEL);
-        } else if (view === 'tts' && !isTtsModel(currentModel)) {
-          setCurrentModel(DEFAULT_TTS_MODEL);
-        } else if (view === 'chat' && !isChatSelectable(currentModel)) {
+        if (view === 'chat') {
           const sessionModel = activeSession?.model;
-          setCurrentModel(sessionModel && isChatSelectable(sessionModel) ? sessionModel : DEFAULT_CHAT_MODEL);
+          if (sessionModel && isChatSelectable(sessionModel)) {
+            const resolved = resolveModelForMode(sessionModel, 'chat', availableModels);
+            setSelectedModels(prev => ({ ...prev, chat: resolved }));
+          }
         }
+        refreshModels({ silent: true });
       }}
       theme={theme}
       setTheme={setTheme}
@@ -610,17 +612,18 @@ function App() {
           onOpenSettings={() => setIsApiKeyModalOpen(true)}
           trimmedCount={trimmedCount}
           apiKey={apiKey}
+          transcribeModel={selectedModels.transcription}
         />
       ) : currentView === 'transcription' ? (
         <TranscriptionInterface
           apiKey={apiKey}
-          model={currentModel}
+          model={selectedModels.transcription}
           onMissingApiKey={() => setIsApiKeyModalOpen(true)}
         />
       ) : (
         <TTSInterface
           apiKey={apiKey}
-          model={currentModel}
+          model={selectedModels.tts}
           resolvedTheme={resolvedTheme}
           onMissingApiKey={() => setIsApiKeyModalOpen(true)}
         />

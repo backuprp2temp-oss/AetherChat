@@ -8,6 +8,7 @@ import {
     modelName,
     getTtsConfig,
     pickTitleModel,
+    resolveModelForMode,
     ORPHEUS_VOICES_EN,
     ORPHEUS_VOICES_AR,
     PLAYAI_VOICES_EN,
@@ -47,10 +48,13 @@ describe('models helpers', () => {
         expect(pickTitleModel('llama-3.3-70b-versatile')).toBe('llama-3.3-70b-versatile');
     });
 
-    it('merges live API models with curated display names and preserves audio fallbacks', () => {
+    it('merges live API models across all modes and drops inactive entries', () => {
         const merged = mergeModels([
-            { id: 'llama-3.3-70b-versatile', context_window: 131072 },
-            { id: 'acme/brand-new-model-8b', context_window: 32768 },
+            { id: 'llama-3.3-70b-versatile', context_window: 131072, active: true },
+            { id: 'acme/brand-new-model-8b', context_window: 32768, active: true },
+            { id: 'whisper-large-v3-turbo', active: true },
+            { id: 'canopylabs/orpheus-v1-english', active: true },
+            { id: 'deprecated/inactive-model', active: false },
         ]);
 
         const curated = merged.find(m => m.id === 'llama-3.3-70b-versatile');
@@ -61,8 +65,23 @@ describe('models helpers', () => {
         expect(custom?.name).toBe('Brand New Model 8b');
         expect(custom?.category).toBe('chat');
 
-        expect(merged.some(m => m.id === 'whisper-large-v3')).toBe(true);
+        expect(merged.some(m => m.id === 'deprecated/inactive-model')).toBe(false);
+        expect(merged.some(m => m.id === 'whisper-large-v3')).toBe(false);
+        expect(merged.some(m => m.id === 'whisper-large-v3-turbo')).toBe(true);
+        expect(merged.some(m => m.id === 'canopylabs/orpheus-v1-english')).toBe(true);
         expect(modelName('llama-3.3-70b-versatile', merged)).toBe('Llama 3.3 70B Versatile');
+    });
+
+    it('reconciles selected models per view against live catalog', () => {
+        const liveCatalog = mergeModels([
+            { id: 'llama-3.3-70b-versatile', active: true },
+            { id: 'whisper-large-v3-turbo', active: true },
+            { id: 'canopylabs/orpheus-arabic-saudi', active: true },
+        ]);
+
+        expect(resolveModelForMode('moonshotai/kimi-k2-instruct-0905', 'chat', liveCatalog)).toBe('llama-3.3-70b-versatile');
+        expect(resolveModelForMode('whisper-large-v3', 'transcription', liveCatalog)).toBe('whisper-large-v3-turbo');
+        expect(resolveModelForMode('canopylabs/orpheus-v1-english', 'tts', liveCatalog)).toBe('canopylabs/orpheus-arabic-saudi');
     });
 
     it('returns matching TTS voices, format, and char limit per model', () => {

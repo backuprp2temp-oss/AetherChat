@@ -119,6 +119,7 @@ export function ChatInterface({
     onOpenSettings,
     trimmedCount = 0,
     apiKey,
+    transcribeModel,
 }) {
     const messagesEndRef = useRef(null);
     const scrollContainerRef = useRef(null);
@@ -249,6 +250,7 @@ export function ChatInterface({
             >
                 <VoiceInput
                     apiKey={apiKey}
+                    model={transcribeModel}
                     onTranscribe={(text) => setInput(prev => prev + (prev ? ' ' : '') + text)}
                     onMissingApiKey={onOpenSettings}
                     disabled={isLoading}
